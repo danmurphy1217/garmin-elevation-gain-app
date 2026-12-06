@@ -1,0 +1,54 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Secrets, Auth Tokens & Signing Keys
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.der
+*.key
+developer_key*
+.garth/
+garmin_tokens*
+*oauth*.json
+
+# Personal Activity & Export Data
+*.fit
+*.FIT
+*.gpx
+*.GPX
+*.tcx
+*.TCX
+*.zip
+
+# Garmin Connect IQ Build Artifacts
+bin/
+gen/
+*.prg
+*.iq
+*.mir
+*.debug.xml
+monkey.jungle.local
+
+# Node / TypeScript / Cloudflare Wrangler
+node_modules/
+.wrangler/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Python / uv (local helper scripts / spikes)
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
