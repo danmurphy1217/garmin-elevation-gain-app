@@ -12,7 +12,7 @@ Keep each layer's tests aligned with the boundaries defined in [architecture.md]
 | `services/` (orchestration & workflows) | Owned business logic, `core/`, same-domain helpers, and owned `storage/` (seeded via factories) | External `providers/` (Garmin client) and any cross-domain service calls (at their public typed contract) |
 | `core/` (pure domain & aggregation math) | All week bucketing, timezone edges, unit conversion, and indoor-ascent fallback logic | Nothing (pure functions) |
 | `storage/` (KV / DB persistence) | Real store/test-runtime semantics seeded via factories | Nothing |
-| `providers/` (Garmin HTTP client) | Request construction, auth signing, response parsing, error classification | Recorded & scrubbed HTTP exchanges in CI (never live network calls) |
+| `providers/` (Garmin HTTP client) | Request construction, auth signing, response parsing, error classification | Nothing while recording a cassette; replay recorded & scrubbed cassettes in normal runs and CI |
 | `watch/` (Connect IQ app) | Simulator builds across target devices + Monkey C unit tests for formatting/math helpers | Backend JSON responses via local fixtures |
 
 ### Mocking Rules
@@ -45,9 +45,13 @@ Weekly aggregation is date- and timezone-sensitive — tests must never depend o
 - Cover real boundary cases explicitly: **Sunday 23:55 vs. Monday 00:05 local time**, **UTC vs. local date rollover**, **DST spring-forward/fall-back**, and **year boundaries (Dec 31 / Jan 1)**.
 - Never use literal future dates as stand-ins for "upcoming" dates in tests.
 
-## External API Fixtures & Privacy Hygiene
+## Provider Cassettes & Privacy Hygiene
 
-- Capture real Garmin Connect responses during development (e.g., Step 0 spike or parser tests) rather than hand-fabricating provider schemas.
-- **Scrub before committing:** Remove all tokens, cookies, emails, names, user IDs, GPS coordinates, and personal health details from any saved fixture. Manual edits may only redact sensitive values, never alter the API contract shape.
-- Synthetic fault/error tests (e.g., `401`, `403` WAF block, `429`, malformed JSON) must be clearly labeled as synthetic.
-- CI tests must never make live network calls to Garmin Connect.
+Use **recorded HTTP cassettes** (e.g., VCR / Polly-style record-and-replay) for meaningful provider operations — distinct request construction, authentication, pagination, response parsing, or activity patching. Do not record redundant cassettes just because a service branch is new.
+
+- **Record from the real provider:** A cassette must be recorded from an actual request against Garmin's API. Never handwrite, fabricate, or alter provider behavior in a cassette.
+- **Keep cassette tests simple:** Avoid heavy external state setup so cassettes are easy to re-record (delete the old cassette and re-run the focused test in record mode).
+- **Strict replay in CI:** Normal test runs replay cassettes, and CI must run in strict replay-only mode (`record=none`) so any missing interaction fails instead of making a live network request.
+- **Assert the contract:** Assert consequential request paths, headers, parameters, and parsed outputs. Remember that cassette replay proves compatibility with the recorded exchange, not live-provider compatibility.
+- **Scrub before committing:** Remove all credentials, OAuth tokens, cookies, emails, names, user IDs, GPS coordinates, and personal health data before committing. Manual edits may only redact sensitive values, never alter the provider contract shape.
+- **Synthetic faults stay separate:** Error/fault tests (`401`, `403` WAF block, `429`, malformed JSON) must be clearly labeled as synthetic and use mocked responses rather than fabricated cassettes.
