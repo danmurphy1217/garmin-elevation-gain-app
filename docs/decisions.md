@@ -1,0 +1,33 @@
+# Decision Log
+
+Numbered product and architecture decisions, with dates and reasoning so future work doesn't re-litigate settled choices.
+
+## D1 — Primary UX is Watch + Garmin Connect (2026-12-06)
+- **Decision:** Weekly vertical must be visible directly on the watch (Glance + Full View) and match Garmin Connect. A standalone web dashboard is backup-only, not the primary product.
+- **Reasoning:** Checking training load should fit inside the existing watch/Garmin Connect workflow rather than adding another app to open.
+
+## D2 — Two-Phase Distribution Strategy (2026-12-06)
+- **Decision:**
+  - **Phase 1:** Self-hostable personal tool on Cloudflare Workers + KV (`$0/mo`), structured so friends/others can easily fork and deploy with their own Garmin session. Patches Garmin Connect so Garmin Connect and the Watch Glance match.
+  - **Phase 2 (optional):** Move ingestion to Garmin's official OAuth Activity API for public Connect IQ Store distribution, accepting that Garmin's official API is read-only (Watch Glance becomes the source of truth; Garmin Connect's native weekly chart stays outdoor-only).
+- **Reasoning:** Unofficial Garmin session auth cannot safely be run as a multi-user hosted service, while official Garmin OAuth cannot patch existing Garmin Connect activities. Decoupling the watch app behind `GET /v1/weekly-vert` lets the exact same watch binary serve both phases.
+
+## D3 — Cloudflare Workers Over GitHub Actions for Sync Bridge (2026-12-06)
+- **Decision:** Target Cloudflare Workers + KV (`$0/mo`, Cron Triggers + HTTPS endpoint) rather than GitHub Actions crons for the Phase 1 Sync Bridge, contingent on Step 0 confirming Garmin Connect API calls are not blocked by Garmin's Cloudflare WAF.
+- **Reasoning:** Better uptime and scheduling reliability than GitHub Actions, with one deployment serving both scheduled sync and the watch JSON endpoint.
+
+## D4 — Single Multi-Device Connect IQ Watch App with Post-Workout Floors Picker (2026-12-06)
+- **Decision:** Build one multi-device Connect IQ `watch-app` (relative screen layout, not Enduro 3-only) that provides both the **Weekly Vert Glance + Full View** and the **Stair Stepper activity recorder** with a fast post-workout **Floors Climbed** picker (`floors × 10 ft`, stored in meters via `FitContributor`).
+- **Reasoning:** Connect IQ `watch-app` bundles both Glance and activity recording into a single install, and a Device App owns the Stop → Save screen so users can enter console floors in ~3 seconds even when holding handrails (where wrist accelerometers undercount).
+
+## D5 — v1 Scope: Stair Stepper Only, No Bluetooth FTMS (2026-12-06)
+- **Decision:** Scope v1 strictly to **Stair Stepper** (`floors × 10 ft`, with step-count fallback if floors are absent). Defer Bluetooth FTMS, treadmill incline, and VersaClimber to post-v1.
+- **Reasoning:** Avoids BLE machine-compatibility complexity and gets a reliable end-to-end loop working first.
+
+## D6 — Preserve `Stair Stepper` Activity Type (2026-12-06)
+- **Decision:** Save gym stair workouts natively as **`Stair Stepper`** (`SPORT_FITNESS_EQUIPMENT` / `SUB_SPORT_STAIR_CLIMBING`) rather than `Floor Climb`.
+- **Reasoning:** Users should not have their stair stepper workouts misclassified as `Floor Climb`. Exact Garmin Connect patching mechanics for `Stair Stepper` will be verified empirically in Step 0.
+
+## D7 — Mon–Sun Training Week & Canonical Meter Units (2026-12-06)
+- **Decision:** Weekly totals use a **Mon–Sun** calendar week (with rolling 7-day also available in JSON). All elevation values in FIT developer fields, KV, and JSON APIs are stored in **meters** (`*_m`) and converted to `ft` or `m` on the watch from device settings.
+- **Reasoning:** Mon–Sun matches standard training blocks; canonical meters prevent unit-mismatch bugs across devices and regions.
