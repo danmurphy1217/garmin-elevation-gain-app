@@ -7,6 +7,7 @@ Keep changes small, direct, and grounded in verified facts. Read [SPEC.md](SPEC.
 Follow the focused guides under `docs/engineering/`:
 
 - [docs/engineering/architecture.md](docs/engineering/architecture.md) — Component boundaries, canonical vs. derived state, and API contract stability.
+- [docs/engineering/code-style.md](docs/engineering/code-style.md) — Strict typing, AST/lint import-boundary guardrails (`ruff`/`ty`, `tsc`/ESLint), and code style.
 - [docs/engineering/testing.md](docs/engineering/testing.md) — Behavior-contract tests, deterministic time handling, and scrubbing private data.
 - [docs/engineering/delivery.md](docs/engineering/delivery.md) — PR workflow, verification standards, CI ownership, and writing style.
 

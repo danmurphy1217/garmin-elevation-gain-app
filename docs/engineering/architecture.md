@@ -18,10 +18,25 @@ The repo has two independent runtime surfaces that communicate only through vers
 
 Keep handlers thin and domain logic pure:
 
-- **HTTP routes & Cron entrypoints:** Authenticate caller, parse/validate input or trigger context, call domain/service functions, and map errors to HTTP status codes. No business math or aggregation logic inside route handlers.
-- **Domain / Aggregation (`core`):** Pure functions for indoor-ascent resolution (`FitContributor` → `floors × 10 ft` → `steps × step_height`), Mon–Sun week bucketing, timezone handling, and building the `v1/weekly-vert` payload. Zero network or KV side effects.
-- **Provider client (`garmin`):** Isolates Garmin HTTP requests, token exchange, response parsing, and activity patching. Provider quirks never leak into domain types.
-- **Storage (`kv`):** Reads and writes cached weekly summaries and sync metadata with explicit schema version and `generated_at` timestamps.
+- **HTTP routes & Cron entrypoints (`api/`):** Authenticate caller, parse/validate input or trigger context, call `services/`, and map errors to HTTP status codes. No business math or aggregation logic inside route handlers.
+- **Services (`services/`):** Own orchestration and business workflows. Coordinate `core/`, `providers/`, and `storage/`.
+- **Domain / Aggregation (`core/`):** Pure functions for indoor-ascent resolution (`FitContributor` → `floors × 10 ft` → `steps × step_height`), Mon–Sun week bucketing, timezone handling, and building the `v1/weekly-vert` payload. Zero network or KV side effects.
+- **Provider client (`providers/`):** Isolates Garmin HTTP requests, token exchange, response parsing, and activity patching. Provider quirks never leak into domain types.
+- **Storage (`storage/`):** Reads and writes cached weekly summaries and sync metadata with explicit schema version and `generated_at` timestamps.
+- **Contracts (`contracts/`):** Shared DTOs, schemas, and enums owned across boundaries.
+
+### Enforced Import Boundaries
+
+Dependencies flow one way and are enforced mechanically via AST / linter boundary rules (see [code-style.md](code-style.md)):
+
+| Layer | May import | Must NOT import |
+| --- | --- | --- |
+| `api/` (HTTP routes, Cron) | `services/`, `contracts/` | `core/`, `providers/`, `storage/` |
+| `services/` | `core/`, `providers/`, `storage/`, `contracts/` | `api/` |
+| `core/` | `contracts/` | `api/`, `services/`, `providers/`, `storage/`, runtime I/O |
+| `providers/` | `contracts/` | `api/`, `services/`, `core/`, `storage/` |
+| `storage/` | `contracts/` | `api/`, `services/`, `core/`, `providers/` |
+| `contracts/` | Standard types only | Any other internal layer |
 
 ## Canonical vs. Derived State
 

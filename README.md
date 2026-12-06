@@ -36,5 +36,6 @@ Two decoupled components — one multi-device watch app and one `$0/mo` Cloudfla
 - [docs/decisions.md](docs/decisions.md) — Numbered product and architecture decisions.
 - [AGENTS.md](AGENTS.md) — Repo conventions and pointers to engineering guides.
 - [docs/engineering/architecture.md](docs/engineering/architecture.md) — Ownership, boundaries, and canonical vs. derived state.
+- [docs/engineering/code-style.md](docs/engineering/code-style.md) — Strict typing, automated AST/lint layer guardrails, and code style.
 - [docs/engineering/testing.md](docs/engineering/testing.md) — Behavior-contract testing, deterministic clocks, and fixture hygiene.
 - [docs/engineering/delivery.md](docs/engineering/delivery.md) — Branch/PR workflow, verification bar, and writing standards.
