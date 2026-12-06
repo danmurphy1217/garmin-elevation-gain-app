@@ -11,6 +11,15 @@ Follow the focused guides under `docs/engineering/`:
 - [docs/engineering/testing.md](docs/engineering/testing.md) — Behavior-contract tests, layer mocking rules, provider cassettes, deterministic clocks, and fixture scrubbing.
 - [docs/engineering/delivery.md](docs/engineering/delivery.md) — PR workflow, verification standards, CI ownership, and writing style.
 
+## Pre-Merge PR Reviews
+
+Before marking a code PR ready for merge, run four focused review passes (see [docs/engineering/delivery.md](docs/engineering/delivery.md)):
+
+1. **Correctness** — logic bugs, edge cases, contract adherence, and layer boundaries.
+2. **Security** — auth/token handling, input validation, secret/PII hygiene, and safe defaults.
+3. **Scalability & Reliability** — resource limits (Connect IQ memory/CPU, Worker limits), retries, idempotency, and failure modes.
+4. **Test Gaps** — missing behavior-contract coverage, boundary cases, mocking rules, and cassette/factory quality.
+
 ## Core Guardrails
 
 - **Protect user data and secrets:** Never commit credentials, OAuth tokens, `.env` files, Connect IQ signing keys (`*.der`), real `.fit` activity files, or personal account data. Scrub all recorded provider cassettes before committing.

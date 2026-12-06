@@ -8,6 +8,15 @@ Practical workflow for keeping changes small, reviewable, and reliably verified.
 - Open pull requests as drafts (`gh pr create --draft`) while iterating; mark ready (`gh pr ready`) once local verification passes.
 - Do not push or open a PR for analysis-only or planning-only tasks, or when asked to keep work local.
 
+## Pre-Merge PR Review Passes
+
+Before marking a code PR ready for review/merge, run four explicit review passes (ideally with fresh context against the full diff):
+
+1. **Correctness:** Logic bugs, timezone/unit edge cases, spec & contract compliance, and architectural layer boundaries.
+2. **Security:** Authentication/token handling, input validation, secret/PII leakage (including scrubbed cassettes and logs), and unsafe defaults.
+3. **Scalability & Reliability:** Connect IQ watch memory/CPU budgets, Cloudflare Worker execution/KV limits, idempotency, rate limits, retries, and partial-failure behavior.
+4. **Test Gaps:** Missing behavior-contract tests, boundary cases, layer mocking-matrix compliance, and cassette/factory discipline.
+
 ## Pre-Handoff Verification Checklist
 
 Before committing, opening a PR, or handing off work:
