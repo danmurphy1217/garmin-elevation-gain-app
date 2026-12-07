@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GarminSportKey, IndoorAscentSource } from "@/contracts/weeklyVert";
 import {
   computeStairStepperPatch,
   getSportLabel,
@@ -9,7 +10,7 @@ import { buildActivity, buildStairStepperActivity } from "@tests/factories/activ
 describe("resolveActivityAscent", () => {
   it("uses native elevation gain for outdoor sports", () => {
     const run = buildActivity({
-      sport: "trail_running",
+      sport: GarminSportKey.TrailRunning,
       nativeElevationGainM: 612.34,
       fitContributorAscentM: 999,
       floorsClimbed: 50,
@@ -18,13 +19,13 @@ describe("resolveActivityAscent", () => {
     expect(resolveActivityAscent(run)).toEqual({
       ascentM: 612.34,
       isIndoor: false,
-      source: "native",
+      source: IndoorAscentSource.Native,
     });
   });
 
   it("returns zero with source none when an outdoor activity has null elevation", () => {
     const strength = buildActivity({
-      sport: "strength_training",
+      sport: GarminSportKey.StrengthTraining,
       nativeElevationGainM: null,
       steps: 25,
     });
@@ -32,7 +33,7 @@ describe("resolveActivityAscent", () => {
     expect(resolveActivityAscent(strength)).toEqual({
       ascentM: 0,
       isIndoor: false,
-      source: "none",
+      source: IndoorAscentSource.None,
     });
   });
 
@@ -47,7 +48,7 @@ describe("resolveActivityAscent", () => {
     expect(resolveActivityAscent(stepper)).toEqual({
       ascentM: 365.76,
       isIndoor: true,
-      source: "fit_contributor",
+      source: IndoorAscentSource.FitContributor,
     });
   });
 
@@ -62,7 +63,7 @@ describe("resolveActivityAscent", () => {
     expect(resolveActivityAscent(stepper)).toEqual({
       ascentM: 121.92,
       isIndoor: true,
-      source: "floors",
+      source: IndoorAscentSource.Floors,
     });
   });
 
@@ -77,7 +78,7 @@ describe("resolveActivityAscent", () => {
     expect(resolveActivityAscent(historicalStepper)).toEqual({
       ascentM: 262.1,
       isIndoor: true,
-      source: "native",
+      source: IndoorAscentSource.Native,
     });
   });
 
@@ -92,13 +93,13 @@ describe("resolveActivityAscent", () => {
     expect(resolveActivityAscent(stepper)).toEqual({
       ascentM: 203.2,
       isIndoor: true,
-      source: "steps",
+      source: IndoorAscentSource.Steps,
     });
 
     expect(resolveActivityAscent(stepper, { metersPerStep: 0.19 })).toEqual({
       ascentM: 190,
       isIndoor: true,
-      source: "steps",
+      source: IndoorAscentSource.Steps,
     });
 
     expect(() => resolveActivityAscent(stepper, { metersPerStep: 0 })).toThrow(/metersPerStep/);
@@ -107,9 +108,12 @@ describe("resolveActivityAscent", () => {
 
 describe("computeStairStepperPatch", () => {
   it("never patches outdoor or floor_climbing activities", () => {
-    const trail = buildActivity({ sport: "trail_running", nativeElevationGainM: 0 });
+    const trail = buildActivity({
+      sport: GarminSportKey.TrailRunning,
+      nativeElevationGainM: 0,
+    });
     const floorClimb = buildActivity({
-      sport: "floor_climbing",
+      sport: GarminSportKey.FloorClimbing,
       nativeElevationGainM: 0,
       floorsClimbed: 50,
     });
@@ -130,7 +134,7 @@ describe("computeStairStepperPatch", () => {
       activityId: "act-100",
       floorsClimbed: 100,
       elevationGainM: 304.8,
-      source: "fit_contributor",
+      source: IndoorAscentSource.FitContributor,
     });
   });
 
@@ -167,15 +171,15 @@ describe("computeStairStepperPatch", () => {
       activityId: "act-steps",
       floorsClimbed: 100,
       elevationGainM: 304.8,
-      source: "steps",
+      source: IndoorAscentSource.Steps,
     });
   });
 });
 
 describe("getSportLabel", () => {
   it("formats known Garmin type keys and title-cases unknown snake_case sports", () => {
-    expect(getSportLabel("stair_climbing")).toBe("Stair Stepper");
-    expect(getSportLabel("backcountry_skiing_snowboarding_ws")).toBe("Backcountry Ski");
+    expect(getSportLabel(GarminSportKey.StairClimbing)).toBe("Stair Stepper");
+    expect(getSportLabel(GarminSportKey.BackcountrySkiingSnowboardingWs)).toBe("Backcountry Ski");
     expect(getSportLabel("indoor_rowing")).toBe("Indoor Rowing");
   });
 });

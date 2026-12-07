@@ -1,0 +1,19 @@
+{
+  "name": "garmin_ciq_display_info",
+  "scrubbed": true,
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://connectapi.garmin.com/activity-service/activity/9000000001/connectIQDisplayInfo"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": []
+      }
+    }
+  ]
+}

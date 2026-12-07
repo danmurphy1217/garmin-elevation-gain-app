@@ -1,0 +1,19 @@
+{
+  "name": "garmin_patch_stair_stepper",
+  "scrubbed": true,
+  "interactions": [
+    {
+      "request": {
+        "method": "PUT",
+        "url": "https://connectapi.garmin.com/activity-service/activity/9000000001"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {}
+      }
+    }
+  ]
+}

@@ -1,4 +1,8 @@
-import { NormalizedActivitySchema, type NormalizedActivity } from "@/contracts/weeklyVert";
+import {
+  GarminSportKey,
+  NormalizedActivitySchema,
+  type NormalizedActivity,
+} from "@/contracts/weeklyVert";
 
 let nextActivitySeq = 1000;
 
@@ -6,7 +10,7 @@ export function buildActivity(overrides: Partial<NormalizedActivity> = {}): Norm
   nextActivitySeq += 1;
   return NormalizedActivitySchema.parse({
     activityId: String(nextActivitySeq),
-    sport: "trail_running",
+    sport: GarminSportKey.TrailRunning,
     startTimeUtc: "2026-12-03T15:00:00Z",
     nativeElevationGainM: 450,
     fitContributorAscentM: null,
@@ -20,7 +24,7 @@ export function buildStairStepperActivity(
   overrides: Partial<NormalizedActivity> = {},
 ): NormalizedActivity {
   return buildActivity({
-    sport: "stair_climbing",
+    sport: GarminSportKey.StairClimbing,
     nativeElevationGainM: 0,
     fitContributorAscentM: null,
     floorsClimbed: null,

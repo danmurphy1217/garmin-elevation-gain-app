@@ -1,30 +1,34 @@
 import {
   DEFAULT_METERS_PER_STEP,
+  GarminSportKey,
+  IndoorAscentSource,
   METERS_PER_FLOOR,
-  type IndoorAscentSource,
   type IndoorPatchCandidate,
   type NormalizedActivity,
 } from "@/contracts/weeklyVert";
 
-const INDOOR_CLIMBING_SPORTS = new Set<string>(["stair_climbing", "floor_climbing"]);
+const INDOOR_CLIMBING_SPORTS = new Set<string>([
+  GarminSportKey.StairClimbing,
+  GarminSportKey.FloorClimbing,
+]);
 
-const SPORT_LABELS: Record<string, string> = {
-  stair_climbing: "Stair Stepper",
-  floor_climbing: "Floor Climb",
-  trail_running: "Trail Run",
-  running: "Run",
-  treadmill_running: "Treadmill Run",
-  hiking: "Hike",
-  mountaineering: "Mountaineering",
-  backcountry_skiing: "Backcountry Ski",
-  backcountry_skiing_snowboarding_ws: "Backcountry Ski",
-  resort_skiing: "Resort Ski",
-  cross_country_skiing_ws: "XC Ski",
-  cycling: "Cycling",
-  mountain_biking: "Mountain Bike",
-  gravel_cycling: "Gravel Bike",
-  walking: "Walk",
-  strength_training: "Strength",
+const SPORT_LABELS: Readonly<Record<GarminSportKey, string>> = {
+  [GarminSportKey.StairClimbing]: "Stair Stepper",
+  [GarminSportKey.FloorClimbing]: "Floor Climb",
+  [GarminSportKey.TrailRunning]: "Trail Run",
+  [GarminSportKey.Running]: "Run",
+  [GarminSportKey.TreadmillRunning]: "Treadmill Run",
+  [GarminSportKey.Hiking]: "Hike",
+  [GarminSportKey.Mountaineering]: "Mountaineering",
+  [GarminSportKey.BackcountrySkiing]: "Backcountry Ski",
+  [GarminSportKey.BackcountrySkiingSnowboardingWs]: "Backcountry Ski",
+  [GarminSportKey.ResortSkiing]: "Resort Ski",
+  [GarminSportKey.CrossCountrySkiingWs]: "XC Ski",
+  [GarminSportKey.Cycling]: "Cycling",
+  [GarminSportKey.MountainBiking]: "Mountain Bike",
+  [GarminSportKey.GravelCycling]: "Gravel Bike",
+  [GarminSportKey.Walking]: "Walk",
+  [GarminSportKey.StrengthTraining]: "Strength",
 };
 
 const PATCH_TOLERANCE_M = 0.5;
@@ -44,14 +48,17 @@ function roundTo(value: number, decimals: number): number {
   return Math.round(value * factor) / factor;
 }
 
+function isKnownSportKey(sport: string): sport is GarminSportKey {
+  return sport in SPORT_LABELS;
+}
+
 export function isIndoorClimbingSport(sport: string): boolean {
   return INDOOR_CLIMBING_SPORTS.has(sport);
 }
 
 export function getSportLabel(sport: string): string {
-  const known = SPORT_LABELS[sport];
-  if (known) {
-    return known;
+  if (isKnownSportKey(sport)) {
+    return SPORT_LABELS[sport];
   }
   return sport
     .split("_")
@@ -75,7 +82,7 @@ export function resolveActivityAscent(
     return {
       ascentM: nativeM > 0 ? roundTo(nativeM, 2) : 0,
       isIndoor: false,
-      source: nativeM > 0 ? "native" : "none",
+      source: nativeM > 0 ? IndoorAscentSource.Native : IndoorAscentSource.None,
     };
   }
 
@@ -83,7 +90,7 @@ export function resolveActivityAscent(
     return {
       ascentM: roundTo(activity.fitContributorAscentM, 2),
       isIndoor: true,
-      source: "fit_contributor",
+      source: IndoorAscentSource.FitContributor,
     };
   }
 
@@ -91,7 +98,7 @@ export function resolveActivityAscent(
     return {
       ascentM: roundTo(activity.floorsClimbed * METERS_PER_FLOOR, 2),
       isIndoor: true,
-      source: "floors",
+      source: IndoorAscentSource.Floors,
     };
   }
 
@@ -99,7 +106,7 @@ export function resolveActivityAscent(
     return {
       ascentM: roundTo(activity.nativeElevationGainM, 2),
       isIndoor: true,
-      source: "native",
+      source: IndoorAscentSource.Native,
     };
   }
 
@@ -107,29 +114,33 @@ export function resolveActivityAscent(
     return {
       ascentM: roundTo(activity.steps * metersPerStep, 2),
       isIndoor: true,
-      source: "steps",
+      source: IndoorAscentSource.Steps,
     };
   }
 
-  return { ascentM: 0, isIndoor: true, source: "none" };
+  return { ascentM: 0, isIndoor: true, source: IndoorAscentSource.None };
 }
 
 export function computeStairStepperPatch(
   activity: NormalizedActivity,
   options: AscentResolutionOptions = {},
 ): IndoorPatchCandidate | null {
-  if (activity.sport !== "stair_climbing") {
+  if (activity.sport !== GarminSportKey.StairClimbing) {
     return null;
   }
 
   const resolved = resolveActivityAscent(activity, options);
-  if (resolved.ascentM <= 0 || resolved.source === "native" || resolved.source === "none") {
+  if (
+    resolved.ascentM <= 0 ||
+    resolved.source === IndoorAscentSource.Native ||
+    resolved.source === IndoorAscentSource.None
+  ) {
     return null;
   }
 
   const currentNative = activity.nativeElevationGainM ?? 0;
   // Idempotent: avoid overwriting already-populated native ascent unless CIQ data differs.
-  if (currentNative > 0 && resolved.source !== "fit_contributor") {
+  if (currentNative > 0 && resolved.source !== IndoorAscentSource.FitContributor) {
     return null;
   }
   if (Math.abs(currentNative - resolved.ascentM) < PATCH_TOLERANCE_M) {

@@ -1,0 +1,17 @@
+{
+  "name": "garmin-elevation-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "USER_TIMEZONE": "America/New_York"
+  },
+  "triggers": {
+    "crons": ["*/20 * * * *"]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "VERT_KV",
+      "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+    }
+  ]
+}

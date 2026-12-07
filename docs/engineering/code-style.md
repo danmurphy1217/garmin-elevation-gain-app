@@ -8,7 +8,7 @@ When runtime code is added, enforce these checks locally and in CI:
 
 1. **Layer import boundaries & import hygiene (AST / lint guard):**
    - Mechanically verify the allowed import graph defined in [architecture.md](architecture.md) (for example: `api`/`routes` only imports `services` and `contracts`, never `storage` or `providers` directly; `core` stays pure with zero I/O or live-clock calls).
-   - **TypeScript (`worker/`):** Enforced via our TypeScript Compiler API AST guard (`worker/tests/architecture/astGuard.ts`): use `@/*` (`src/*`) and `@tests/*` (`tests/*`) path aliases (ban `../` parent-relative imports), ban circular imports, ban `as unknown as ...` double-casts, and ban `.skip` / `.only` / `.todo` in tests.
+   - **TypeScript (`worker/`):** Enforced via our TypeScript Compiler API AST guard (`worker/tests/architecture/astGuard.ts`): use `@/*` (`src/*`) and `@tests/*` (`tests/*`) path aliases (ban `../` parent-relative imports), ban circular imports, ban `as unknown as ...` double-casts, ban raw string literal comparisons in `src/` (use enums or named constants), and ban `.skip` / `.only` / `.todo` in tests.
    - **Python (any local tooling/scripts):** Enforce with `ruff` (`TID251` banned imports/APIs) and lightweight Python `ast` guard tests.
 2. **Strict static typing & typed models over raw JSON/dictionaries:**
    - Parse and validate raw JSON, dicts, and external payloads into **explicit typed models at the boundary** — never pass raw `dict`, `Record<string, unknown>`, or untyped JSON objects across services or core logic.

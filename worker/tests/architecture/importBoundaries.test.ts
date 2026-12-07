@@ -123,6 +123,22 @@ describe("Architecture AST guard", () => {
     expect(violations.map((v) => v.rule)).toEqual(["no-double-cast"]);
   });
 
+  it("rejects raw string comparisons in src/ while allowing typeof checks", () => {
+    const file = path.join(SRC_ROOT, "services/badStrings.ts");
+    const code = `
+      export function check(sport: string, val: unknown): boolean {
+        if (typeof val === "string") {
+          return sport === "stair_climbing";
+        }
+        return false;
+      }
+    `;
+
+    const violations = analyzeSourceText(SRC_ROOT, file, code);
+    expect(violations.map((v) => v.rule)).toEqual(["no-raw-string-comparisons"]);
+    expect(violations[0]?.message).toContain('"stair_climbing"');
+  });
+
   it("rejects core/ using live clock or fetch I/O", () => {
     const file = path.join(SRC_ROOT, "core/bad.ts");
     const code = `
