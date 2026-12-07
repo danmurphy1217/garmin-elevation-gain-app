@@ -1,7 +1,7 @@
 import Toybox.Application.Storage;
 import Toybox.Lang;
 
-(:glance)
+(:glance, :background)
 module WeeklyVertModels {
     const KEY_SCHEMA_VERSION = "schema_version";
     const KEY_GENERATED_AT = "generated_at";
@@ -22,7 +22,7 @@ module WeeklyVertModels {
 
     const SUPPORTED_SCHEMA_VERSION = 1;
 
-    (:glance)
+    (:glance, :background)
     class SportBreakdownModel {
         public var sport as String;
         public var label as String;
@@ -55,7 +55,7 @@ module WeeklyVertModels {
         }
     }
 
-    (:glance)
+    (:glance, :background)
     class WeekBucketModel {
         public var startDate as String;
         public var totalM as Float;
@@ -84,7 +84,7 @@ module WeeklyVertModels {
         }
     }
 
-    (:glance)
+    (:glance, :background)
     class CurrentWeekModel {
         public var startDate as String;
         public var endDate as String;
@@ -129,7 +129,7 @@ module WeeklyVertModels {
         }
     }
 
-    (:glance)
+    (:glance, :background)
     class WeeklyVertSummaryModel {
         public var generatedAt as String;
         public var currentWeek as CurrentWeekModel;
@@ -159,7 +159,7 @@ module WeeklyVertModels {
         }
     }
 
-    (:glance)
+    (:glance, :background)
     function asFloat(raw as Object?) as Float? {
         if (raw instanceof Float) {
             return raw;
@@ -173,7 +173,7 @@ module WeeklyVertModels {
         return null;
     }
 
-    (:glance)
+    (:glance, :background)
     function asNumber(raw as Object?) as Number? {
         if (raw instanceof Number) {
             return raw;
@@ -187,7 +187,7 @@ module WeeklyVertModels {
         return null;
     }
 
-    (:glance)
+    (:glance, :background)
     function dictGet(dict as Dictionary, key as String) as Object? {
         var val = dict.get(key);
         if (val instanceof Object) {
@@ -196,7 +196,7 @@ module WeeklyVertModels {
         return null;
     }
 
-    (:glance)
+    (:glance, :background)
     function arrayGet(arr as Array, idx as Number) as Object? {
         var val = arr[idx];
         if (val instanceof Object) {
@@ -205,7 +205,7 @@ module WeeklyVertModels {
         return null;
     }
 
-    (:glance)
+    (:glance, :background)
     function parseSummary(raw as Object?) as WeeklyVertSummaryModel? {
         if (!(raw instanceof Dictionary)) {
             return null;
@@ -245,7 +245,7 @@ module WeeklyVertModels {
         return new WeeklyVertSummaryModel(generatedAtRaw, currentWeek, weeks);
     }
 
-    (:glance)
+    (:glance, :background)
     function parseCurrentWeek(raw as Object?) as CurrentWeekModel? {
         if (!(raw instanceof Dictionary)) {
             return null;
@@ -292,7 +292,7 @@ module WeeklyVertModels {
         );
     }
 
-    (:glance)
+    (:glance, :background)
     function parseWeekBucket(raw as Object?) as WeekBucketModel? {
         if (!(raw instanceof Dictionary)) {
             return null;
@@ -309,7 +309,7 @@ module WeeklyVertModels {
         return new WeekBucketModel(startDate, totalM, outdoorM, indoorM);
     }
 
-    (:glance)
+    (:glance, :background)
     function parseSportBreakdown(raw as Object?) as SportBreakdownModel? {
         if (!(raw instanceof Dictionary)) {
             return null;

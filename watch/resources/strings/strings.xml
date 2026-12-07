@@ -1,5 +1,9 @@
 <strings>
-    <string id="AppName">Weekly Vert</string>
+    <string id="AppName">Weekly Elevation</string>
+
+    <string id="ComplicationLongLabel">Weekly Elevation</string>
+    <string id="ComplicationShortLabel">ELEV</string>
+    <string id="ComplicationDefaultText">0 ft</string>
 
     <string id="SettingApiUrlTitle">Worker API URL</string>
     <string id="SettingApiUrlPrompt">https://your-worker.workers.dev/v1/weekly-vert</string>

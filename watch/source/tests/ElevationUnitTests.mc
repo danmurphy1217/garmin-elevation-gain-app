@@ -119,4 +119,40 @@ module ElevationUnitTests {
         Test.assertEqual(WeeklyChartLayout.weekIndexForTap(140, 50, 40, 200, 126, 210, 6), -1);
         return true;
     }
+
+    (:test)
+    function testComplicationPayloadFormatting(logger as Test.Logger) as Boolean {
+        var bucket = new WeeklyVertModels.WeekBucketModel("2026-11-30", 121.92f, 0.0f, 121.92f);
+        var cw = new WeeklyVertModels.CurrentWeekModel(
+            "2026-11-30",
+            "2026-12-06",
+            121.92f,
+            0.0f,
+            121.92f,
+            1,
+            new Array<WeeklyVertModels.SportBreakdownModel>[0]
+        );
+        var summary = new WeeklyVertModels.WeeklyVertSummaryModel(
+            "2026-12-06T21:15:00Z",
+            cw,
+            [bucket]
+        );
+
+        var imperial = ComplicationPublisher.buildPayload(summary, true);
+        var impVal = imperial.get(:value);
+        var impLabel = imperial.get(:shortLabel);
+        Test.assert(impVal instanceof String);
+        Test.assert(impLabel instanceof String);
+        Test.assertEqual(impVal as String, "400 ft");
+        Test.assertEqual(impLabel as String, "ELEV");
+
+        var metric = ComplicationPublisher.buildPayload(summary, false);
+        var metVal = metric.get(:value);
+        var metLabel = metric.get(:shortLabel);
+        Test.assert(metVal instanceof String);
+        Test.assert(metLabel instanceof String);
+        Test.assertEqual(metVal as String, "122 m");
+        Test.assertEqual(metLabel as String, "ELEV");
+        return true;
+    }
 }
