@@ -1,0 +1,10 @@
+<complications>
+    <complication
+        id="0"
+        access="public"
+        icon="@Drawables.ComplicationIcon"
+        shortLabel="@Strings.ComplicationShortLabel"
+        longLabel="@Strings.ComplicationLongLabel">
+        <faceIt defaultText="@Strings.ComplicationDefaultText"/>
+    </complication>
+</complications>

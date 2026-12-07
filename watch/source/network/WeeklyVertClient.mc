@@ -2,6 +2,7 @@ import Toybox.Application.Properties;
 import Toybox.Communications;
 import Toybox.Lang;
 
+(:background)
 module WeeklyVertClient {
     const PROP_API_URL = "api_url";
     const PROP_API_TOKEN = "api_token";
@@ -23,6 +24,7 @@ module WeeklyVertClient {
         STATUS_PARSE_ERROR = 4,
     }
 
+    (:background)
     function getConfiguredApiUrl() as String {
         var raw = Properties.getValue(PROP_API_URL);
         if (raw instanceof String) {
@@ -31,6 +33,7 @@ module WeeklyVertClient {
         return "";
     }
 
+    (:background)
     function getConfiguredApiToken() as String {
         var raw = Properties.getValue(PROP_API_TOKEN);
         if (raw instanceof String) {
@@ -39,6 +42,7 @@ module WeeklyVertClient {
         return "";
     }
 
+    (:background)
     class FetchRunner {
         private var _callback as Method(status as FetchStatus, summary as WeeklyVertModels.WeeklyVertSummaryModel?) as Void;
 

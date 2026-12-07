@@ -85,6 +85,11 @@ class WeeklyHistoryView extends WatchUi.View {
         (_fetcher as WeeklyVertClient.FetchRunner).fetchWeeklyVert();
     }
 
+    public function reloadFromStorage() as Void {
+        _summary = SummaryStorage.loadSummary();
+        WatchUi.requestUpdate();
+    }
+
     public function onFetchComplete(
         status as WeeklyVertClient.FetchStatus,
         summary as WeeklyVertModels.WeeklyVertSummaryModel?
@@ -92,6 +97,7 @@ class WeeklyHistoryView extends WatchUi.View {
         if (status == WeeklyVertClient.STATUS_OK && summary != null) {
             _summary = summary;
             _statusText = "";
+            ComplicationPublisher.publishSummary(summary);
             var maxIdx = getDisplayedWeekCount() - 1;
             if (maxIdx < 0) {
                 _selectedWeekIdx = 0;

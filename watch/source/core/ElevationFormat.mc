@@ -2,19 +2,19 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
 
-(:glance)
+(:glance, :background)
 module ElevationFormat {
     const FEET_PER_METER = 3.2808399f;
     const UNIT_FEET = "ft";
     const UNIT_METERS = "m";
 
-    (:glance)
+    (:glance, :background)
     function useStatuteUnits() as Boolean {
         var settings = System.getDeviceSettings();
         return settings.elevationUnits == System.UNIT_STATUTE;
     }
 
-    (:glance)
+    (:glance, :background)
     function metersToDisplayValue(meters as Float, statute as Boolean) as Number {
         var safeMeters = meters < 0.0f ? 0.0f : meters;
         if (statute) {
@@ -23,7 +23,7 @@ module ElevationFormat {
         return Math.round(safeMeters).toNumber();
     }
 
-    (:glance)
+    (:glance, :background)
     function formatWithCommas(value as Number) as String {
         var absVal = value < 0 ? -value : value;
         var raw = absVal.toString();
@@ -46,14 +46,14 @@ module ElevationFormat {
         return value < 0 ? ("-" + result) : result;
     }
 
-    (:glance)
+    (:glance, :background)
     function formatElevation(meters as Float, statute as Boolean) as String {
         var displayVal = metersToDisplayValue(meters, statute);
         var suffix = statute ? UNIT_FEET : UNIT_METERS;
         return formatWithCommas(displayVal) + " " + suffix;
     }
 
-    (:glance)
+    (:glance, :background)
     function formatCompactNumber(meters as Float, statute as Boolean) as String {
         var displayVal = metersToDisplayValue(meters, statute);
         if (displayVal >= 10000) {
@@ -63,13 +63,13 @@ module ElevationFormat {
         return formatWithCommas(displayVal);
     }
 
-    (:glance)
+    (:glance, :background)
     function formatCompactElevation(meters as Float, statute as Boolean) as String {
         var suffix = statute ? UNIT_FEET : UNIT_METERS;
         return formatCompactNumber(meters, statute) + " " + suffix;
     }
 
-    (:glance)
+    (:glance, :background)
     function formatShortMonthDay(isoDate as String) as String {
         if (isoDate.length() < 10) {
             return isoDate;
