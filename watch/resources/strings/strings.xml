@@ -1,0 +1,15 @@
+<strings>
+    <string id="AppName">Weekly Vert</string>
+
+    <string id="FitIndoorAscentLabel">Indoor Ascent</string>
+    <string id="FitIndoorAscentUnits">m</string>
+    <string id="FitFloorsClimbedLabel">Floors Climbed</string>
+    <string id="FitFloorsClimbedUnits">floors</string>
+
+    <string id="SettingApiUrlTitle">Worker API URL</string>
+    <string id="SettingApiUrlPrompt">https://your-worker.workers.dev/v1/weekly-vert</string>
+    <string id="SettingApiTokenTitle">API Bearer Token</string>
+    <string id="SettingApiTokenPrompt">Paste API_TOKEN secret</string>
+    <string id="SettingStepHeightTitle">Step Height (cm, fallback)</string>
+    <string id="SettingStepHeightPrompt">20</string>
+</strings>

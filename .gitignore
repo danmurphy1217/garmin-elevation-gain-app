@@ -41,6 +41,7 @@ monkey.jungle.local
 # Node / TypeScript / Cloudflare Wrangler
 node_modules/
 .wrangler/
+wrangler.local.jsonc
 dist/
 build/
 coverage/

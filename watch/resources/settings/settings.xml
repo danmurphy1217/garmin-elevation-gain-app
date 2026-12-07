@@ -1,0 +1,11 @@
+<settings>
+    <setting propertyKey="@Properties.api_url" title="@Strings.SettingApiUrlTitle" prompt="@Strings.SettingApiUrlPrompt">
+        <settingConfig type="url"/>
+    </setting>
+    <setting propertyKey="@Properties.api_token" title="@Strings.SettingApiTokenTitle" prompt="@Strings.SettingApiTokenPrompt">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+    <setting propertyKey="@Properties.step_height_cm" title="@Strings.SettingStepHeightTitle" prompt="@Strings.SettingStepHeightPrompt">
+        <settingConfig type="numeric" min="10" max="40"/>
+    </setting>
+</settings>

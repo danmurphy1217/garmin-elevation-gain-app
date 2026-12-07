@@ -1,0 +1,5 @@
+<properties>
+    <property id="api_url" type="string"></property>
+    <property id="api_token" type="string"></property>
+    <property id="step_height_cm" type="number">20</property>
+</properties>
