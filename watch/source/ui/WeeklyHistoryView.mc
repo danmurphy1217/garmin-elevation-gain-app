@@ -168,7 +168,7 @@ class WeeklyHistoryView extends WatchUi.View {
                 cx,
                 (h * 0.14f).toNumber(),
                 Graphics.FONT_XTINY,
-                "WEEKLY VERT",
+                "WEEKLY ELEVATION",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
             );
             var msg = _statusText.length() > 0 ? _statusText : "No data yet";

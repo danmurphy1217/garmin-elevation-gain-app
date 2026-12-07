@@ -1,8 +1,8 @@
 <strings>
-    <string id="AppName">Weekly Vert</string>
+    <string id="AppName">Weekly Elevation</string>
 
-    <string id="ComplicationLongLabel">Weekly Vert</string>
-    <string id="ComplicationShortLabel">VERT</string>
+    <string id="ComplicationLongLabel">Weekly Elevation</string>
+    <string id="ComplicationShortLabel">ELEV</string>
     <string id="ComplicationDefaultText">0 ft</string>
 
     <string id="SettingApiUrlTitle">Worker API URL</string>

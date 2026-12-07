@@ -144,7 +144,7 @@ module ElevationUnitTests {
         Test.assert(impVal instanceof String);
         Test.assert(impLabel instanceof String);
         Test.assertEqual(impVal as String, "400 ft");
-        Test.assertEqual(impLabel as String, "VERT");
+        Test.assertEqual(impLabel as String, "ELEV");
 
         var metric = ComplicationPublisher.buildPayload(summary, false);
         var metVal = metric.get(:value);
@@ -152,7 +152,7 @@ module ElevationUnitTests {
         Test.assert(metVal instanceof String);
         Test.assert(metLabel instanceof String);
         Test.assertEqual(metVal as String, "122 m");
-        Test.assertEqual(metLabel as String, "VERT");
+        Test.assertEqual(metLabel as String, "ELEV");
         return true;
     }
 }

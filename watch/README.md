@@ -2,8 +2,8 @@
 
 Multi-device Monkey C watch app (`minApiLevel="4.2.0"`, strict `-l 3` type checking, `Communications`, `Background`, and `ComplicationPublisher` permissions) focused strictly on viewing holistic Mon–Sun weekly elevation gain (outdoor + indoor):
 
-- **Watch Face Complication (`ComplicationPublisher` + 30-min Background Sync):** Publishes your current Mon–Sun total weekly vert (`VERT`, formatted in `ft` or `m`) as a public Connect IQ Complication (`id="0"`, with Face It support) and refreshes automatically every 30 minutes in the background via `VertSyncServiceDelegate`.
-- **Weekly Vert Glance:** Mon–Sun Total, Outdoor (green), and Indoor (orange) elevation gain, dynamically sized with `dc.getFontHeight()` / `dc.getTextWidthInPixels()` across watch screens and auto-formatted in `ft` or `m` per watch settings.
+- **Watch Face Complication (`ComplicationPublisher` + 30-min Background Sync):** Publishes your current Mon–Sun total weekly elevation (`ELEV`, formatted in `ft` or `m`) as a public Connect IQ Complication (`id="0"`, with Face It support) and refreshes automatically every 30 minutes in the background via `VertSyncServiceDelegate`.
+- **Weekly Elevation Glance:** Mon–Sun Total, Outdoor (green), and Indoor (orange) elevation gain, dynamically sized with `dc.getFontHeight()` / `dc.getTextWidthInPixels()` across watch screens and auto-formatted in `ft` or `m` per watch settings.
 - **Full View — Page 1 (`WeeklyHistoryView`):** Week-over-week stacked bar chart (uniform green Outdoor + orange Indoor across the last 6 weeks) with peak scale label. **Tap any bar** (or press **Start** on non-touch watches) to inspect that week's exact total, Outdoor, and Indoor vert; swipe up / press **Down** for Page 2; long-press **Menu** to refresh.
 - **Full View — Page 2 (`SportBreakdownView`):** Current week's per-sport breakdown + sync date.
 
@@ -60,9 +60,9 @@ Uploading as a **Beta App** in the Garmin Connect IQ Developer Portal keeps the 
      -w
    ```
 2. Sign in to the [Garmin Connect IQ Developer Dashboard](https://apps.garmin.com/developer/upload) and click **Upload New App** (make sure the app is marked as a **Beta App**).
-3. Upload `watch/bin/WeeklyVert.iq`, save, and install **Weekly Vert** from your **Connect IQ Mobile** app on your phone (remove any previous USB-sideloaded `.prg` first if needed).
-4. In **Connect IQ Mobile → My Device → My Apps → Weekly Vert → Settings**, paste your Worker URL (`https://<your-worker>.workers.dev/v1/weekly-vert`) and `API_TOKEN`.
-5. Open **Weekly Vert** once on your watch to pull data and register the 30-minute background refresh, then customize your watch face to add the **Weekly Vert** complication!
+3. Upload `watch/bin/WeeklyVert.iq`, save, and install **Weekly Elevation** from your **Connect IQ Mobile** app on your phone (remove any previous USB-sideloaded `.prg` first if needed).
+4. In **Connect IQ Mobile → My Device → My Apps → Weekly Elevation → Settings**, paste your Worker URL (`https://<your-worker>.workers.dev/v1/weekly-vert`) and `API_TOKEN`.
+5. Open **Weekly Elevation** once on your watch to pull data and register the 30-minute background refresh, then customize your watch face to add the **Weekly Elevation** complication!
 
 ## Local Sideload & Simulator Configuration (Gitignored)
 

@@ -56,7 +56,7 @@ class SportBreakdownView extends WatchUi.View {
                 cx,
                 h / 2,
                 Graphics.FONT_SMALL,
-                "No vert this week",
+                "No elevation yet",
                 Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
             );
         } else {

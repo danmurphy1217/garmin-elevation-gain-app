@@ -4,6 +4,8 @@ import Toybox.WatchUi;
 
 (:glance)
 class WeeklyVertGlanceView extends WatchUi.GlanceView {
+    private const TITLE_LONG = "WEEKLY ELEVATION";
+    private const TITLE_SHORT = "WEEKLY ELEV";
     private const LABEL_OUTDOOR = "Outdoor ";
     private const LABEL_INDOOR = "Indoor ";
     private const LABEL_OUTDOOR_SHORT = "Out ";
@@ -31,6 +33,9 @@ class WeeklyVertGlanceView extends WatchUi.GlanceView {
         var leftX = (width * 0.03f).toNumber();
         var titleFont = Graphics.FONT_GLANCE;
         var titleH = dc.getFontHeight(titleFont);
+        var titleText = dc.getTextWidthInPixels(TITLE_LONG, titleFont) <= (width - leftX)
+            ? TITLE_LONG
+            : TITLE_SHORT;
 
         if (summary == null) {
             var emptyFont = Graphics.FONT_SMALL;
@@ -46,7 +51,7 @@ class WeeklyVertGlanceView extends WatchUi.GlanceView {
                 topY = 0;
             }
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(leftX, topY, titleFont, "WEEKLY VERT", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(leftX, topY, titleFont, titleText, Graphics.TEXT_JUSTIFY_LEFT);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(leftX, topY + titleH, emptyFont, "Open to sync", Graphics.TEXT_JUSTIFY_LEFT);
             return;
@@ -84,7 +89,7 @@ class WeeklyVertGlanceView extends WatchUi.GlanceView {
         }
 
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(leftX, startY, titleFont, "WEEKLY VERT", Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(leftX, startY, titleFont, titleText, Graphics.TEXT_JUSTIFY_LEFT);
 
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(leftX, startY + titleH, valueFont, totalText, Graphics.TEXT_JUSTIFY_LEFT);

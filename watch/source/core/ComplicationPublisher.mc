@@ -3,8 +3,8 @@ import Toybox.Lang;
 
 (:background)
 module ComplicationPublisher {
-    const COMPLICATION_ID_WEEKLY_VERT = 0;
-    const SHORT_LABEL_VERT = "VERT";
+    const COMPLICATION_ID_WEEKLY_ELEV = 0;
+    const SHORT_LABEL_ELEV = "ELEV";
 
     (:background)
     function buildPayload(
@@ -14,7 +14,7 @@ module ComplicationPublisher {
         var displayText = ElevationFormat.formatCompactElevation(summary.currentWeek.totalM, statute);
         return {
             :value => displayText,
-            :shortLabel => SHORT_LABEL_VERT,
+            :shortLabel => SHORT_LABEL_ELEV,
         };
     }
 
@@ -25,7 +25,7 @@ module ComplicationPublisher {
         }
         try {
             var payload = buildPayload(summary, ElevationFormat.useStatuteUnits());
-            Complications.updateComplication(COMPLICATION_ID_WEEKLY_VERT, payload);
+            Complications.updateComplication(COMPLICATION_ID_WEEKLY_ELEV, payload);
         } catch (ex) {
             // Safe no-op if complication publishing is temporarily unavailable.
         }
