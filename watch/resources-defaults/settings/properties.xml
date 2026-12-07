@@ -1,0 +1,4 @@
+<properties>
+    <property id="api_url" type="string"></property>
+    <property id="api_token" type="string"></property>
+</properties>

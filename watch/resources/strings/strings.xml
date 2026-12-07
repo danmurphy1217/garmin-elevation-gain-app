@@ -1,0 +1,8 @@
+<strings>
+    <string id="AppName">Weekly Vert</string>
+
+    <string id="SettingApiUrlTitle">Worker API URL</string>
+    <string id="SettingApiUrlPrompt">https://your-worker.workers.dev/v1/weekly-vert</string>
+    <string id="SettingApiTokenTitle">API Bearer Token</string>
+    <string id="SettingApiTokenPrompt">Paste API_TOKEN secret</string>
+</strings>

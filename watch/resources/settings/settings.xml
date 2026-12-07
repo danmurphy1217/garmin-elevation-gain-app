@@ -1,0 +1,8 @@
+<settings>
+    <setting propertyKey="@Properties.api_url" title="@Strings.SettingApiUrlTitle" prompt="@Strings.SettingApiUrlPrompt">
+        <settingConfig type="url"/>
+    </setting>
+    <setting propertyKey="@Properties.api_token" title="@Strings.SettingApiTokenTitle" prompt="@Strings.SettingApiTokenPrompt">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+</settings>
