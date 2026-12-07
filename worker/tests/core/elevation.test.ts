@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeStairStepperPatch,
+  getSportLabel,
+  resolveActivityAscent,
+} from "../../src/core/elevation";
+import { buildActivity, buildStairStepperActivity } from "../factories/activityFactory";
+
+describe("resolveActivityAscent", () => {
+  it("uses native elevation gain for outdoor sports", () => {
+    const run = buildActivity({
+      sport: "trail_running",
+      nativeElevationGainM: 612.34,
+      fitContributorAscentM: 999,
+      floorsClimbed: 50,
+    });
+
+    expect(resolveActivityAscent(run)).toEqual({
+      ascentM: 612.34,
+      isIndoor: false,
+      source: "native",
+    });
+  });
+
+  it("returns zero with source none when an outdoor activity has null elevation", () => {
+    const strength = buildActivity({
+      sport: "strength_training",
+      nativeElevationGainM: null,
+      steps: 25,
+    });
+
+    expect(resolveActivityAscent(strength)).toEqual({
+      ascentM: 0,
+      isIndoor: false,
+      source: "none",
+    });
+  });
+
+  it("prioritizes FitContributor ascent over floors, native, and steps on Stair Stepper", () => {
+    const stepper = buildStairStepperActivity({
+      fitContributorAscentM: 365.76,
+      floorsClimbed: 100,
+      nativeElevationGainM: 121.92,
+      steps: 2500,
+    });
+
+    expect(resolveActivityAscent(stepper)).toEqual({
+      ascentM: 365.76,
+      isIndoor: true,
+      source: "fit_contributor",
+    });
+  });
+
+  it("falls back to floors * 10 ft (3.048 m) when FitContributor ascent is absent", () => {
+    const stepper = buildStairStepperActivity({
+      fitContributorAscentM: null,
+      floorsClimbed: 40,
+      nativeElevationGainM: 0,
+      steps: 1318,
+    });
+
+    expect(resolveActivityAscent(stepper)).toEqual({
+      ascentM: 121.92,
+      isIndoor: true,
+      source: "floors",
+    });
+  });
+
+  it("preserves positive native elevation on historical Stair Stepper activities when floors are null", () => {
+    const historicalStepper = buildStairStepperActivity({
+      fitContributorAscentM: null,
+      floorsClimbed: null,
+      nativeElevationGainM: 262.1,
+      steps: 6026,
+    });
+
+    expect(resolveActivityAscent(historicalStepper)).toEqual({
+      ascentM: 262.1,
+      isIndoor: true,
+      source: "native",
+    });
+  });
+
+  it("falls back to steps * metersPerStep when CIQ, floors, and native elevation are all zero or null", () => {
+    const stepper = buildStairStepperActivity({
+      fitContributorAscentM: null,
+      floorsClimbed: 0,
+      nativeElevationGainM: 0,
+      steps: 1000,
+    });
+
+    expect(resolveActivityAscent(stepper)).toEqual({
+      ascentM: 203.2,
+      isIndoor: true,
+      source: "steps",
+    });
+
+    expect(resolveActivityAscent(stepper, { metersPerStep: 0.19 })).toEqual({
+      ascentM: 190,
+      isIndoor: true,
+      source: "steps",
+    });
+
+    expect(() => resolveActivityAscent(stepper, { metersPerStep: 0 })).toThrow(/metersPerStep/);
+  });
+});
+
+describe("computeStairStepperPatch", () => {
+  it("never patches outdoor or floor_climbing activities", () => {
+    const trail = buildActivity({ sport: "trail_running", nativeElevationGainM: 0 });
+    const floorClimb = buildActivity({
+      sport: "floor_climbing",
+      nativeElevationGainM: 0,
+      floorsClimbed: 50,
+    });
+
+    expect(computeStairStepperPatch(trail)).toBeNull();
+    expect(computeStairStepperPatch(floorClimb)).toBeNull();
+  });
+
+  it("proposes a patch from FitContributor ascent when native elevation is zero", () => {
+    const stepper = buildStairStepperActivity({
+      activityId: "act-100",
+      fitContributorAscentM: 304.8,
+      floorsClimbed: 100,
+      nativeElevationGainM: 0,
+    });
+
+    expect(computeStairStepperPatch(stepper)).toEqual({
+      activityId: "act-100",
+      floorsClimbed: 100,
+      elevationGainM: 304.8,
+      source: "fit_contributor",
+    });
+  });
+
+  it("is idempotent and skips patching when native elevation already matches FitContributor ascent", () => {
+    const alreadyPatched = buildStairStepperActivity({
+      fitContributorAscentM: 304.8,
+      floorsClimbed: 100,
+      nativeElevationGainM: 304.8,
+    });
+
+    expect(computeStairStepperPatch(alreadyPatched)).toBeNull();
+  });
+
+  it("does not overwrite a manually edited positive native elevation using a rough step fallback", () => {
+    const manuallyEdited = buildStairStepperActivity({
+      fitContributorAscentM: null,
+      floorsClimbed: null,
+      nativeElevationGainM: 262.1,
+      steps: 6026,
+    });
+
+    expect(computeStairStepperPatch(manuallyEdited)).toBeNull();
+  });
+
+  it("derives floors from step fallback when native elevation and floors are zero", () => {
+    const unedited = buildStairStepperActivity({
+      activityId: "act-steps",
+      nativeElevationGainM: 0,
+      floorsClimbed: 0,
+      steps: 1500,
+    });
+
+    expect(computeStairStepperPatch(unedited)).toEqual({
+      activityId: "act-steps",
+      floorsClimbed: 100,
+      elevationGainM: 304.8,
+      source: "steps",
+    });
+  });
+});
+
+describe("getSportLabel", () => {
+  it("formats known Garmin type keys and title-cases unknown snake_case sports", () => {
+    expect(getSportLabel("stair_climbing")).toBe("Stair Stepper");
+    expect(getSportLabel("backcountry_skiing_snowboarding_ws")).toBe("Backcountry Ski");
+    expect(getSportLabel("indoor_rowing")).toBe("Indoor Rowing");
+  });
+});

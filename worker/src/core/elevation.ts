@@ -1,0 +1,154 @@
+import {
+  DEFAULT_METERS_PER_STEP,
+  METERS_PER_FLOOR,
+  type IndoorAscentSource,
+  type IndoorPatchCandidate,
+  type NormalizedActivity,
+} from "../contracts/weeklyVert";
+
+const INDOOR_CLIMBING_SPORTS = new Set<string>(["stair_climbing", "floor_climbing"]);
+
+const SPORT_LABELS: Record<string, string> = {
+  stair_climbing: "Stair Stepper",
+  floor_climbing: "Floor Climb",
+  trail_running: "Trail Run",
+  running: "Run",
+  treadmill_running: "Treadmill Run",
+  hiking: "Hike",
+  mountaineering: "Mountaineering",
+  backcountry_skiing: "Backcountry Ski",
+  backcountry_skiing_snowboarding_ws: "Backcountry Ski",
+  resort_skiing: "Resort Ski",
+  cross_country_skiing_ws: "XC Ski",
+  cycling: "Cycling",
+  mountain_biking: "Mountain Bike",
+  gravel_cycling: "Gravel Bike",
+  walking: "Walk",
+  strength_training: "Strength",
+};
+
+const PATCH_TOLERANCE_M = 0.5;
+
+export interface AscentResolutionOptions {
+  metersPerStep?: number;
+}
+
+export interface ResolvedActivityAscent {
+  ascentM: number;
+  isIndoor: boolean;
+  source: IndoorAscentSource;
+}
+
+function roundTo(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
+
+export function isIndoorClimbingSport(sport: string): boolean {
+  return INDOOR_CLIMBING_SPORTS.has(sport);
+}
+
+export function getSportLabel(sport: string): string {
+  const known = SPORT_LABELS[sport];
+  if (known) {
+    return known;
+  }
+  return sport
+    .split("_")
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+export function resolveActivityAscent(
+  activity: NormalizedActivity,
+  options: AscentResolutionOptions = {},
+): ResolvedActivityAscent {
+  const metersPerStep = options.metersPerStep ?? DEFAULT_METERS_PER_STEP;
+  if (!Number.isFinite(metersPerStep) || metersPerStep <= 0) {
+    throw new Error(`metersPerStep must be a positive finite number, got ${String(metersPerStep)}`);
+  }
+  const isIndoor = isIndoorClimbingSport(activity.sport);
+
+  if (!isIndoor) {
+    const nativeM = activity.nativeElevationGainM ?? 0;
+    return {
+      ascentM: nativeM > 0 ? roundTo(nativeM, 2) : 0,
+      isIndoor: false,
+      source: nativeM > 0 ? "native" : "none",
+    };
+  }
+
+  if (activity.fitContributorAscentM !== null && activity.fitContributorAscentM > 0) {
+    return {
+      ascentM: roundTo(activity.fitContributorAscentM, 2),
+      isIndoor: true,
+      source: "fit_contributor",
+    };
+  }
+
+  if (activity.floorsClimbed !== null && activity.floorsClimbed > 0) {
+    return {
+      ascentM: roundTo(activity.floorsClimbed * METERS_PER_FLOOR, 2),
+      isIndoor: true,
+      source: "floors",
+    };
+  }
+
+  if (activity.nativeElevationGainM !== null && activity.nativeElevationGainM > 0) {
+    return {
+      ascentM: roundTo(activity.nativeElevationGainM, 2),
+      isIndoor: true,
+      source: "native",
+    };
+  }
+
+  if (activity.steps !== null && activity.steps > 0) {
+    return {
+      ascentM: roundTo(activity.steps * metersPerStep, 2),
+      isIndoor: true,
+      source: "steps",
+    };
+  }
+
+  return { ascentM: 0, isIndoor: true, source: "none" };
+}
+
+export function computeStairStepperPatch(
+  activity: NormalizedActivity,
+  options: AscentResolutionOptions = {},
+): IndoorPatchCandidate | null {
+  if (activity.sport !== "stair_climbing") {
+    return null;
+  }
+
+  const resolved = resolveActivityAscent(activity, options);
+  if (resolved.ascentM <= 0 || resolved.source === "native" || resolved.source === "none") {
+    return null;
+  }
+
+  const currentNative = activity.nativeElevationGainM ?? 0;
+  // Idempotent: avoid overwriting already-populated native ascent unless CIQ data differs.
+  if (currentNative > 0 && resolved.source !== "fit_contributor") {
+    return null;
+  }
+  if (Math.abs(currentNative - resolved.ascentM) < PATCH_TOLERANCE_M) {
+    return null;
+  }
+
+  const floorsClimbed =
+    activity.floorsClimbed !== null && activity.floorsClimbed > 0
+      ? roundTo(activity.floorsClimbed, 1)
+      : roundTo(resolved.ascentM / METERS_PER_FLOOR, 1);
+
+  if (floorsClimbed <= 0) {
+    return null;
+  }
+
+  return {
+    activityId: activity.activityId,
+    floorsClimbed,
+    elevationGainM: roundTo(resolved.ascentM, 2),
+    source: resolved.source,
+  };
+}
