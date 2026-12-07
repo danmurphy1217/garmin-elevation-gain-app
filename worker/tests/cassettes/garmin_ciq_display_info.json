@@ -12,20 +12,7 @@
         "headers": {
           "content-type": "application/json"
         },
-        "body": [
-          {
-            "appID": "00000000-0000-0000-0000-000000000001",
-            "fieldNumber": 0,
-            "key": "indoor_ascent_m",
-            "value": 121.92
-          },
-          {
-            "appID": "00000000-0000-0000-0000-000000000001",
-            "fieldNumber": 1,
-            "key": "floors_climbed",
-            "value": 40
-          }
-        ]
+        "body": []
       }
     }
   ]

@@ -2,6 +2,19 @@ import type { WeeklyVertService, WorkerRuntimeEnv } from "@/contracts/ports";
 import { createWorkerServices } from "@/services/runtime";
 import { TokensNotConfiguredError } from "@/services/syncService";
 
+export enum HttpMethod {
+  Get = "GET",
+  Post = "POST",
+}
+
+export enum ApiRoute {
+  Health = "/health",
+  WeeklyVert = "/v1/weekly-vert",
+  Sync = "/v1/sync",
+}
+
+const BEARER_PREFIX = "Bearer ";
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -32,10 +45,10 @@ async function isAuthorized(request: Request, expectedToken: string): Promise<bo
     return false;
   }
   const authHeader = request.headers.get("Authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  if (!authHeader || !authHeader.startsWith(BEARER_PREFIX)) {
     return false;
   }
-  const candidate = authHeader.slice("Bearer ".length);
+  const candidate = authHeader.slice(BEARER_PREFIX.length);
   if (!candidate) {
     return false;
   }
@@ -49,8 +62,8 @@ export async function handleHttpRequest(
 ): Promise<Response> {
   const url = new URL(request.url);
 
-  if (url.pathname === "/health") {
-    if (request.method !== "GET") {
+  if (url.pathname === ApiRoute.Health) {
+    if (request.method !== HttpMethod.Get) {
       return jsonResponse({ error: "method_not_allowed" }, 405);
     }
     return jsonResponse({ ok: true, service: "garmin-elevation-worker" }, 200);
@@ -60,8 +73,8 @@ export async function handleHttpRequest(
     return jsonResponse({ error: "unauthorized" }, 401);
   }
 
-  if (url.pathname === "/v1/weekly-vert") {
-    if (request.method !== "GET") {
+  if (url.pathname === ApiRoute.WeeklyVert) {
+    if (request.method !== HttpMethod.Get) {
       return jsonResponse({ error: "method_not_allowed" }, 405);
     }
     const summary = await weeklyVertService.getSummary();
@@ -71,8 +84,8 @@ export async function handleHttpRequest(
     return jsonResponse(summary, 200);
   }
 
-  if (url.pathname === "/v1/sync") {
-    if (request.method !== "POST") {
+  if (url.pathname === ApiRoute.Sync) {
+    if (request.method !== HttpMethod.Post) {
       return jsonResponse({ error: "method_not_allowed" }, 405);
     }
     try {

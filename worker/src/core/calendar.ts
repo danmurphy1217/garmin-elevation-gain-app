@@ -1,5 +1,11 @@
 const LOCAL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+enum DatePartType {
+  Year = "year",
+  Month = "month",
+  Day = "day",
+}
+
 function parseLocalDateParts(localDate: string): { year: number; month: number; day: number } {
   const match = LOCAL_DATE_PATTERN.exec(localDate);
   if (!match) {
@@ -34,9 +40,9 @@ export function createLocalDateFormatter(timeZone: string): LocalDateFormatter {
     }
 
     const parts = formatter.formatToParts(new Date(timestampMs));
-    const year = parts.find((p) => p.type === "year")?.value;
-    const month = parts.find((p) => p.type === "month")?.value;
-    const day = parts.find((p) => p.type === "day")?.value;
+    const year = parts.find((p) => p.type === DatePartType.Year)?.value;
+    const month = parts.find((p) => p.type === DatePartType.Month)?.value;
+    const day = parts.find((p) => p.type === DatePartType.Day)?.value;
 
     if (!year || !month || !day) {
       throw new Error(`Failed to resolve local date in timezone ${timeZone}`);

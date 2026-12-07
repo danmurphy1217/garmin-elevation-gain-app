@@ -12,17 +12,7 @@
         "headers": {
           "content-type": "application/json"
         },
-        "body": {
-          "activityId": 9000000001,
-          "activityTypeDTO": {
-            "typeKey": "stair_climbing",
-            "typeId": 31
-          },
-          "summaryDTO": {
-            "floorsClimbed": 40.0,
-            "elevationGain": 121.92
-          }
-        }
+        "body": {}
       }
     }
   ]

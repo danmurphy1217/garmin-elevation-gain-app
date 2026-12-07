@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { IndoorAscentSource } from "@/contracts/weeklyVert";
-import { GarminApiError, GarminConnectClient, type FetchLike } from "@/providers/garminClient";
+import { GarminSportKey, IndoorAscentSource } from "@/contracts/weeklyVert";
+import {
+  GarminApiError,
+  GarminConnectClient,
+  GarminErrorCode,
+  type FetchLike,
+} from "@/providers/garminClient";
 import { buildGarminTokenState } from "@tests/factories/summaryFactory";
 import { createCassetteReplay } from "@tests/helpers/cassetteFetch";
 
-describe("GarminConnectClient (cassette replay)", () => {
-  it("lists and normalizes recent activities from a scrubbed Garmin cassette", async () => {
+describe("GarminConnectClient (recorded cassette replay)", () => {
+  it("lists and normalizes recent activities from a real scrubbed Garmin cassette", async () => {
     const cassette = createCassetteReplay("garmin_list_activities.json");
     const client = new GarminConnectClient({ fetchImpl: cassette.fetchImpl });
     const tokens = buildGarminTokenState();
@@ -16,16 +21,16 @@ describe("GarminConnectClient (cassette replay)", () => {
     expect(activities).toEqual([
       {
         activityId: "9000000001",
-        sport: "stair_climbing",
+        sport: GarminSportKey.StairClimbing,
         startTimeUtc: "2026-12-06T19:13:48.000Z",
-        nativeElevationGainM: 0,
+        nativeElevationGainM: 121.92,
         fitContributorAscentM: null,
-        floorsClimbed: 0,
+        floorsClimbed: 40,
         steps: 1318,
       },
       {
         activityId: "9000000002",
-        sport: "strength_training",
+        sport: GarminSportKey.StrengthTraining,
         startTimeUtc: "2026-12-06T18:42:01.000Z",
         nativeElevationGainM: null,
         fitContributorAscentM: null,
@@ -34,12 +39,12 @@ describe("GarminConnectClient (cassette replay)", () => {
       },
       {
         activityId: "9000000003",
-        sport: "trail_running",
-        startTimeUtc: "2026-12-05T15:00:00.000Z",
-        nativeElevationGainM: 512.5,
+        sport: GarminSportKey.Running,
+        startTimeUtc: "2026-09-01T20:05:50.000Z",
+        nativeElevationGainM: 65,
         fitContributorAscentM: null,
         floorsClimbed: null,
-        steps: 9400,
+        steps: 6660,
       },
     ]);
     expect(cassette.calls).toHaveLength(1);
@@ -48,12 +53,9 @@ describe("GarminConnectClient (cassette replay)", () => {
     expect(onRotated).not.toHaveBeenCalled();
   });
 
-  it("extracts Connect IQ indoor ascent and floors from scrubbed CIQ cassette", async () => {
+  it("handles empty Connect IQ display info from a real scrubbed Garmin cassette", async () => {
     const cassette = createCassetteReplay("garmin_ciq_display_info.json");
-    const client = new GarminConnectClient({
-      fetchImpl: cassette.fetchImpl,
-      connectIqAppId: "00000000-0000-0000-0000-000000000001",
-    });
+    const client = new GarminConnectClient({ fetchImpl: cassette.fetchImpl });
 
     const metrics = await client.getConnectIqIndoorMetrics(
       buildGarminTokenState(),
@@ -62,12 +64,13 @@ describe("GarminConnectClient (cassette replay)", () => {
     );
 
     expect(metrics).toEqual({
-      indoorAscentM: 121.92,
-      floorsClimbed: 40,
+      indoorAscentM: null,
+      floorsClimbed: null,
     });
+    expect(cassette.calls).toHaveLength(1);
   });
 
-  it("sends PUT /activity-service/activity/{id} with floorsClimbed and elevationGain", async () => {
+  it("sends PUT /activity-service/activity/{id} against a real scrubbed Garmin cassette", async () => {
     const cassette = createCassetteReplay("garmin_patch_stair_stepper.json");
     const client = new GarminConnectClient({ fetchImpl: cassette.fetchImpl });
 
@@ -94,7 +97,7 @@ describe("GarminConnectClient (cassette replay)", () => {
     });
   });
 
-  it("refreshes DI OAuth tokens and preserves rotated refresh_token from scrubbed cassette", async () => {
+  it("refreshes DI OAuth tokens and preserves rotated refresh_token from a real scrubbed cassette", async () => {
     const cassette = createCassetteReplay("garmin_refresh_di_token.json");
     const client = new GarminConnectClient({ fetchImpl: cassette.fetchImpl });
     const tokens = buildGarminTokenState({ di_client_id: "client-abc" });
@@ -102,8 +105,8 @@ describe("GarminConnectClient (cassette replay)", () => {
     const rotated = await client.refreshTokens(tokens);
 
     expect(rotated).toEqual({
-      di_token: "redacted-new-access-token",
-      di_refresh_token: "redacted-rotated-refresh-token",
+      di_token: "REDACTED_ACCESS_TOKEN",
+      di_refresh_token: "REDACTED_REFRESH_TOKEN",
       di_client_id: "client-abc",
     });
     expect(cassette.calls[0]?.headers["Authorization"]).toBe(`Basic ${btoa("client-abc:")}`);
@@ -111,7 +114,43 @@ describe("GarminConnectClient (cassette replay)", () => {
   });
 });
 
-describe("GarminConnectClient (synthetic faults)", () => {
+describe("GarminConnectClient (synthetic parsing & faults)", () => {
+  it("extracts indoor_ascent_m and floors_climbed from a synthetic Connect IQ payload", async () => {
+    const syntheticCiqBody = [
+      {
+        appID: "00000000-0000-0000-0000-000000000001",
+        fieldNumber: 0,
+        key: "indoor_ascent_m",
+        value: 121.92,
+      },
+      {
+        appID: "00000000-0000-0000-0000-000000000001",
+        fieldNumber: 1,
+        key: "floors_climbed",
+        value: 40,
+      },
+    ];
+    const client = new GarminConnectClient({
+      fetchImpl: async () =>
+        new Response(JSON.stringify(syntheticCiqBody), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      connectIqAppId: "00000000-0000-0000-0000-000000000001",
+    });
+
+    const metrics = await client.getConnectIqIndoorMetrics(
+      buildGarminTokenState(),
+      "9000000001",
+      vi.fn(async () => undefined),
+    );
+
+    expect(metrics).toEqual({
+      indoorAscentM: 121.92,
+      floorsClimbed: 40,
+    });
+  });
+
   it("refreshes rotated tokens and retries once when an API request returns 401", async () => {
     const calls: string[] = [];
     const fetchImpl: FetchLike = async (url, init) => {
@@ -161,14 +200,14 @@ describe("GarminConnectClient (synthetic faults)", () => {
     });
     await expect(
       wafClient.listRecentActivities(buildGarminTokenState(), 5, async () => undefined),
-    ).rejects.toMatchObject({ code: "waf_blocked", status: 403 });
+    ).rejects.toMatchObject({ code: GarminErrorCode.WafBlocked, status: 403 });
 
     const rateLimitClient = new GarminConnectClient({
       fetchImpl: async () => new Response("slow down", { status: 429 }),
     });
     await expect(
       rateLimitClient.listRecentActivities(buildGarminTokenState(), 5, async () => undefined),
-    ).rejects.toMatchObject({ code: "rate_limited", status: 429 });
+    ).rejects.toMatchObject({ code: GarminErrorCode.RateLimited, status: 429 });
 
     const badJsonClient = new GarminConnectClient({
       fetchImpl: async () => new Response("not-json", { status: 200 }),

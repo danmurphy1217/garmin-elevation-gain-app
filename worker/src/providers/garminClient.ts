@@ -35,12 +35,18 @@ const NATIVE_HEADERS: Readonly<Record<string, string>> = {
   "Accept-Language": "en-US,en;q=0.9",
 };
 
-export type GarminErrorCode =
-  | "unauthorized"
-  | "waf_blocked"
-  | "rate_limited"
-  | "upstream_error"
-  | "invalid_response";
+enum ConnectIqFieldKey {
+  IndoorAscentM = "indoor_ascent_m",
+  FloorsClimbed = "floors_climbed",
+}
+
+export enum GarminErrorCode {
+  Unauthorized = "unauthorized",
+  WafBlocked = "waf_blocked",
+  RateLimited = "rate_limited",
+  UpstreamError = "upstream_error",
+  InvalidResponse = "invalid_response",
+}
 
 export class GarminApiError extends Error {
   readonly code: GarminErrorCode;
@@ -63,15 +69,23 @@ export interface GarminClientOptions {
 
 function classifyHttpError(resp: Response, context: string): GarminApiError {
   if (resp.status === 401) {
-    return new GarminApiError("unauthorized", 401, `${context}: unauthorized (401)`);
+    return new GarminApiError(GarminErrorCode.Unauthorized, 401, `${context}: unauthorized (401)`);
   }
   if (resp.status === 403) {
-    return new GarminApiError("waf_blocked", 403, `${context}: forbidden / WAF blocked (403)`);
+    return new GarminApiError(
+      GarminErrorCode.WafBlocked,
+      403,
+      `${context}: forbidden / WAF blocked (403)`,
+    );
   }
   if (resp.status === 429) {
-    return new GarminApiError("rate_limited", 429, `${context}: rate limited (429)`);
+    return new GarminApiError(GarminErrorCode.RateLimited, 429, `${context}: rate limited (429)`);
   }
-  return new GarminApiError("upstream_error", resp.status, `${context}: HTTP ${String(resp.status)}`);
+  return new GarminApiError(
+    GarminErrorCode.UpstreamError,
+    resp.status,
+    `${context}: HTTP ${String(resp.status)}`,
+  );
 }
 
 function parseStartTimeUtc(raw: GarminActivityRaw): string {
@@ -89,7 +103,7 @@ function parseStartTimeUtc(raw: GarminActivityRaw): string {
     }
   }
   throw new GarminApiError(
-    "invalid_response",
+    GarminErrorCode.InvalidResponse,
     200,
     `Garmin activity ${String(raw.activityId)} missing valid beginTimestamp or startTimeGMT`,
   );
@@ -170,7 +184,11 @@ export class GarminConnectClient implements GarminProvider {
     const rawJson = await this.parseJson(resp, "DI token refresh");
     const parsed = GarminRefreshResponseSchema.safeParse(rawJson);
     if (!parsed.success) {
-      throw new GarminApiError("invalid_response", resp.status, "Malformed DI token refresh payload");
+      throw new GarminApiError(
+        GarminErrorCode.InvalidResponse,
+        resp.status,
+        "Malformed DI token refresh payload",
+      );
     }
 
     return {
@@ -198,7 +216,11 @@ export class GarminConnectClient implements GarminProvider {
     const rawJson = await this.parseJson(resp, "listRecentActivities");
     const parsed = z.array(GarminActivityRawSchema).safeParse(rawJson);
     if (!parsed.success) {
-      throw new GarminApiError("invalid_response", resp.status, "Malformed Garmin activity list response");
+      throw new GarminApiError(
+        GarminErrorCode.InvalidResponse,
+        resp.status,
+        "Malformed Garmin activity list response",
+      );
     }
 
     return parsed.data.map(normalizeActivity);
@@ -222,7 +244,11 @@ export class GarminConnectClient implements GarminProvider {
     const rawJson = await this.parseJson(resp, "getConnectIqIndoorMetrics");
     const parsed = z.array(GarminConnectIqFieldRawSchema).safeParse(rawJson);
     if (!parsed.success) {
-      throw new GarminApiError("invalid_response", resp.status, "Malformed Connect IQ display info response");
+      throw new GarminApiError(
+        GarminErrorCode.InvalidResponse,
+        resp.status,
+        "Malformed Connect IQ display info response",
+      );
     }
 
     let indoorAscentM: number | null = null;
@@ -239,10 +265,13 @@ export class GarminConnectClient implements GarminProvider {
         continue;
       }
 
-      if (key === "indoor_ascent_m" || (this.connectIqAppId && fieldNum === CIQ_FIELD_INDOOR_ASCENT_M)) {
+      if (
+        key === ConnectIqFieldKey.IndoorAscentM ||
+        (this.connectIqAppId && fieldNum === CIQ_FIELD_INDOOR_ASCENT_M)
+      ) {
         indoorAscentM = numeric;
       } else if (
-        key === "floors_climbed" ||
+        key === ConnectIqFieldKey.FloorsClimbed ||
         (this.connectIqAppId && fieldNum === CIQ_FIELD_FLOORS_CLIMBED)
       ) {
         floorsClimbed = numeric;
@@ -333,7 +362,11 @@ export class GarminConnectClient implements GarminProvider {
     try {
       return await resp.json();
     } catch {
-      throw new GarminApiError("invalid_response", resp.status, `${context}: response body was not valid JSON`);
+      throw new GarminApiError(
+        GarminErrorCode.InvalidResponse,
+        resp.status,
+        `${context}: response body was not valid JSON`,
+      );
     }
   }
 }

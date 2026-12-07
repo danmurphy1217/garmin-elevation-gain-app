@@ -152,6 +152,55 @@ function checkNoDoubleCasts(
   visit(sourceFile);
 }
 
+const EQUALITY_OPERATORS = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+]);
+
+function isNonEmptyStringLiteral(node: ts.Expression): boolean {
+  const expr = unwrapParens(node);
+  return (
+    (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) &&
+    expr.text.length > 0
+  );
+}
+
+function checkNoRawStringComparisons(
+  sourceFile: ts.SourceFile,
+  relFile: string,
+  violations: ArchitectureViolation[],
+): void {
+  function visit(node: ts.Node): void {
+    if (
+      ts.isBinaryExpression(node) &&
+      EQUALITY_OPERATORS.has(node.operatorToken.kind)
+    ) {
+      const left = unwrapParens(node.left);
+      const right = unwrapParens(node.right);
+      const involvesTypeOf = ts.isTypeOfExpression(left) || ts.isTypeOfExpression(right);
+      if (!involvesTypeOf && (isNonEmptyStringLiteral(left) || isNonEmptyStringLiteral(right))) {
+        const literal = isNonEmptyStringLiteral(left) ? left.getText(sourceFile) : right.getText(sourceFile);
+        violations.push({
+          file: relFile,
+          rule: "no-raw-string-comparisons",
+          message: `Raw string comparison against ${literal} is banned; use an enum or named constant.`,
+        });
+      }
+    } else if (ts.isCaseClause(node) && isNonEmptyStringLiteral(node.expression)) {
+      violations.push({
+        file: relFile,
+        rule: "no-raw-string-comparisons",
+        message: `Raw string case ${node.expression.getText(sourceFile)} is banned; use an enum or named constant.`,
+      });
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sourceFile);
+}
+
 function checkCorePurity(
   sourceFile: ts.SourceFile,
   relFile: string,
@@ -247,6 +296,7 @@ export function analyzeSourceText(
   );
 
   checkNoDoubleCasts(sourceFile, relFile, violations);
+  checkNoRawStringComparisons(sourceFile, relFile, violations);
 
   const specifiers = extractModuleSpecifiers(sourceFile);
   const allowedTargets = ALLOWED_LAYER_IMPORTS[layer];
