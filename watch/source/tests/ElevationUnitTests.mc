@@ -104,4 +104,19 @@ module ElevationUnitTests {
         );
         return true;
     }
+
+    (:test)
+    function testChartTapMapsToExactWeek(logger as Test.Logger) as Boolean {
+        // 6 bars spanning x=40..240 (width=200), y=126..210:
+        // pos 0 (leftmost) = week 5 (oldest), pos 5 (rightmost) = week 0 (current week).
+        Test.assertEqual(WeeklyChartLayout.weekIndexForTap(50, 170, 40, 200, 126, 210, 6), 5);
+        Test.assertEqual(WeeklyChartLayout.weekIndexForTap(120, 170, 40, 200, 126, 210, 6), 3);
+        Test.assertEqual(WeeklyChartLayout.weekIndexForTap(185, 170, 40, 200, 126, 210, 6), 1);
+        Test.assertEqual(WeeklyChartLayout.weekIndexForTap(230, 170, 40, 200, 126, 210, 6), 0);
+        // Slightly outside left/right edges still clamp into edge bars; header taps return -1.
+        Test.assertEqual(WeeklyChartLayout.weekIndexForTap(24, 170, 40, 200, 126, 210, 6), 5);
+        Test.assertEqual(WeeklyChartLayout.weekIndexForTap(255, 170, 40, 200, 126, 210, 6), 0);
+        Test.assertEqual(WeeklyChartLayout.weekIndexForTap(140, 50, 40, 200, 126, 210, 6), -1);
+        return true;
+    }
 }
