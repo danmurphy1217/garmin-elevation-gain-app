@@ -14,6 +14,9 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noEmit": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    },
     "types": ["@cloudflare/workers-types"]
   },
   "include": ["src/**/*.ts"]

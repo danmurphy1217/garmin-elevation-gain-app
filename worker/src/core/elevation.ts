@@ -4,7 +4,7 @@ import {
   type IndoorAscentSource,
   type IndoorPatchCandidate,
   type NormalizedActivity,
-} from "../contracts/weeklyVert";
+} from "@/contracts/weeklyVert";
 
 const INDOOR_CLIMBING_SPORTS = new Set<string>(["stair_climbing", "floor_climbing"]);
 

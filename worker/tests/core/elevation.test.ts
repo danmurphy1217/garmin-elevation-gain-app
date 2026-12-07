@@ -3,8 +3,8 @@ import {
   computeStairStepperPatch,
   getSportLabel,
   resolveActivityAscent,
-} from "../../src/core/elevation";
-import { buildActivity, buildStairStepperActivity } from "../factories/activityFactory";
+} from "@/core/elevation";
+import { buildActivity, buildStairStepperActivity } from "@tests/factories/activityFactory";
 
 describe("resolveActivityAscent", () => {
   it("uses native elevation gain for outdoor sports", () => {

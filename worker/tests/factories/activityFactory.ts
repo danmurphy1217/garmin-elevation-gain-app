@@ -1,4 +1,4 @@
-import { NormalizedActivitySchema, type NormalizedActivity } from "../../src/contracts/weeklyVert";
+import { NormalizedActivitySchema, type NormalizedActivity } from "@/contracts/weeklyVert";
 
 let nextActivitySeq = 1000;
 

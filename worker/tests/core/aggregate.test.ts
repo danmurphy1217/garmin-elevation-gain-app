@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aggregateWeeklyVert } from "../../src/core/aggregate";
-import { buildActivity, buildStairStepperActivity } from "../factories/activityFactory";
+import { aggregateWeeklyVert } from "@/core/aggregate";
+import { buildActivity, buildStairStepperActivity } from "@tests/factories/activityFactory";
 
 const NY_TZ = "America/New_York";
 

@@ -6,7 +6,7 @@ import {
   type SportBreakdown,
   type WeekBucket,
   type WeeklyVertSummary,
-} from "../contracts/weeklyVert";
+} from "@/contracts/weeklyVert";
 import { addDaysToLocalDate, createLocalDateFormatter, getMondayOfWeek } from "./calendar";
 import { getSportLabel, resolveActivityAscent, type AscentResolutionOptions } from "./elevation";
 

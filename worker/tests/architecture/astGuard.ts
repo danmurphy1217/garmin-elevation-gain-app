@@ -28,10 +28,18 @@ const BANNED_SUPPRESSION_PATTERNS = [
   /eslint-disable\b/,
 ];
 
+const BANNED_TEST_MODIFIERS = new Set<string>(["skip", "only", "todo"]);
+const TEST_RUNNER_NAMES = new Set<string>(["describe", "it", "test", "suite"]);
+
 export interface ArchitectureViolation {
   file: string;
   rule: string;
   message: string;
+}
+
+export interface SourceFileEntry {
+  filePath: string;
+  sourceText: string;
 }
 
 export function classifyLayer(srcRoot: string, filePath: string): LayerName | null {
@@ -47,15 +55,25 @@ export function classifyLayer(srcRoot: string, filePath: string): LayerName | nu
   return null;
 }
 
+function resolveInternalPath(srcRoot: string, fromFile: string, specifier: string): string | null {
+  if (specifier.startsWith("@/")) {
+    return path.resolve(srcRoot, specifier.slice(2));
+  }
+  if (specifier.startsWith(".")) {
+    return path.resolve(path.dirname(fromFile), specifier);
+  }
+  return null;
+}
+
 function resolveTargetLayer(
   srcRoot: string,
   fromFile: string,
   specifier: string,
 ): LayerName | "external" | "unknown_internal" {
-  if (!specifier.startsWith(".")) {
+  const resolved = resolveInternalPath(srcRoot, fromFile, specifier);
+  if (resolved === null) {
     return "external";
   }
-  const resolved = path.resolve(path.dirname(fromFile), specifier);
   const rel = path.relative(srcRoot, resolved);
   if (rel.startsWith("..")) {
     return "unknown_internal";
@@ -99,6 +117,39 @@ function extractModuleSpecifiers(sourceFile: ts.SourceFile): string[] {
 
   visit(sourceFile);
   return specifiers;
+}
+
+function unwrapParens(expr: ts.Expression): ts.Expression {
+  let current = expr;
+  while (ts.isParenthesizedExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
+function checkNoDoubleCasts(
+  sourceFile: ts.SourceFile,
+  relFile: string,
+  violations: ArchitectureViolation[],
+): void {
+  function visit(node: ts.Node): void {
+    if (ts.isAsExpression(node)) {
+      const inner = unwrapParens(node.expression);
+      if (
+        ts.isAsExpression(inner) &&
+        inner.type.kind === ts.SyntaxKind.UnknownKeyword
+      ) {
+        violations.push({
+          file: relFile,
+          rule: "no-double-cast",
+          message: 'Double cast "as unknown as ..." is banned; parse/validate with Zod or narrow properly.',
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sourceFile);
 }
 
 function checkCorePurity(
@@ -195,10 +246,20 @@ export function analyzeSourceText(
     ts.ScriptKind.TS,
   );
 
+  checkNoDoubleCasts(sourceFile, relFile, violations);
+
   const specifiers = extractModuleSpecifiers(sourceFile);
   const allowedTargets = ALLOWED_LAYER_IMPORTS[layer];
 
   for (const specifier of specifiers) {
+    if (specifier.startsWith("..")) {
+      violations.push({
+        file: relFile,
+        rule: "no-parent-relative-imports",
+        message: `Use "@/*" alias instead of parent-relative import "${specifier}".`,
+      });
+    }
+
     if (layer === "core" && specifier.startsWith("node:")) {
       violations.push({
         file: relFile,
@@ -233,5 +294,134 @@ export function analyzeSourceText(
     checkCorePurity(sourceFile, relFile, violations);
   }
 
+  return violations;
+}
+
+export function detectCircularImports(
+  srcRoot: string,
+  entries: readonly SourceFileEntry[],
+): ArchitectureViolation[] {
+  const normalizeModuleKey = (filePath: string): string => {
+    const rel = path.relative(srcRoot, filePath);
+    return rel.replace(/\.ts$/, "").replace(/\/index$/, "");
+  };
+
+  const graph = new Map<string, string[]>();
+  const keyToRelFile = new Map<string, string>();
+
+  for (const entry of entries) {
+    const key = normalizeModuleKey(entry.filePath);
+    keyToRelFile.set(key, path.relative(srcRoot, entry.filePath));
+    const sourceFile = ts.createSourceFile(
+      entry.filePath,
+      entry.sourceText,
+      ts.ScriptTarget.ES2022,
+      true,
+      ts.ScriptKind.TS,
+    );
+
+    const targets: string[] = [];
+    for (const specifier of extractModuleSpecifiers(sourceFile)) {
+      const resolved = resolveInternalPath(srcRoot, entry.filePath, specifier);
+      if (resolved === null) {
+        continue;
+      }
+      const rel = path.relative(srcRoot, resolved);
+      if (!rel.startsWith("..")) {
+        targets.push(rel.replace(/\.ts$/, "").replace(/\/index$/, ""));
+      }
+    }
+    graph.set(key, targets);
+  }
+
+  const visited = new Set<string>();
+  const inStack = new Set<string>();
+  const stack: string[] = [];
+  const reportedCycles = new Set<string>();
+  const violations: ArchitectureViolation[] = [];
+
+  function dfs(node: string): void {
+    visited.add(node);
+    inStack.add(node);
+    stack.push(node);
+
+    for (const neighbor of graph.get(node) ?? []) {
+      if (!graph.has(neighbor)) {
+        continue;
+      }
+      if (inStack.has(neighbor)) {
+        const startIdx = stack.indexOf(neighbor);
+        const cycle = [...stack.slice(startIdx), neighbor];
+        const canonical = [...cycle.slice(0, -1)].sort().join("->");
+        if (!reportedCycles.has(canonical)) {
+          reportedCycles.add(canonical);
+          violations.push({
+            file: keyToRelFile.get(neighbor) ?? neighbor,
+            rule: "no-circular-imports",
+            message: `Circular import detected: ${cycle.join(" -> ")}`,
+          });
+        }
+      } else if (!visited.has(neighbor)) {
+        dfs(neighbor);
+      }
+    }
+
+    stack.pop();
+    inStack.delete(node);
+  }
+
+  for (const key of graph.keys()) {
+    if (!visited.has(key)) {
+      dfs(key);
+    }
+  }
+
+  return violations;
+}
+
+export function analyzeTestSourceText(
+  testsRoot: string,
+  filePath: string,
+  sourceText: string,
+): ArchitectureViolation[] {
+  const relFile = path.relative(testsRoot, filePath);
+  const violations: ArchitectureViolation[] = [];
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    sourceText,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.TS,
+  );
+
+  for (const specifier of extractModuleSpecifiers(sourceFile)) {
+    if (specifier.startsWith("..")) {
+      violations.push({
+        file: relFile,
+        rule: "no-parent-relative-imports",
+        message: `Use "@/*" or "@tests/*" alias instead of parent-relative import "${specifier}".`,
+      });
+    }
+  }
+
+  function visit(node: ts.Node): void {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      TEST_RUNNER_NAMES.has(node.expression.expression.text) &&
+      BANNED_TEST_MODIFIERS.has(node.expression.name.text)
+    ) {
+      const target = `${node.expression.expression.text}.${node.expression.name.text}`;
+      violations.push({
+        file: relFile,
+        rule: "no-skipped-or-focused-tests",
+        message: `Banned test modifier "${target}()" found; fix or delete the test instead.`,
+      });
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sourceFile);
   return violations;
 }
