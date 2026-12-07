@@ -42,3 +42,7 @@ Numbered product and architecture decisions, with dates and reasoning so future 
   - Keep Stair Stepper sessions saved as native `stair_climbing` and patch in place.
   - Persist active Garmin DI tokens **encrypted in Cloudflare KV** (using a Worker encryption secret) rather than a static read-only secret so rotated refresh tokens survive across cron invocations.
   - Resolve indoor climbing ascent in priority order: `FitContributor` → `floors × 10 ft` → existing positive native `elevationGain` → `steps × step_height`.
+
+## D9 — Pure Weekly Vert Watch Viewer in v1; Use Native Garmin Stair Stepper (2026-12-07)
+- **Decision:** Keep the Connect IQ `watch-app` focused strictly on viewing holistic weekly elevation gain (Glance + tappable 6-week stacked bar chart + By Sport breakdown, requiring only `Communications` permission) and remove the custom in-app Stair Stepper activity recorder (superseding the recorder portion of D4).
+- **Reasoning:** Users already record Stair Stepper workouts through Garmin's native built-in Activities flow, and the Cloudflare Worker patches indoor elevation gain automatically via `floors × 10 ft` / `steps × step_height`. Removing activity recording from the Glance app prevents accidental activity starts while browsing weekly vert, keeps permissions minimal, and lets tapping bars directly inspect historical weeks.

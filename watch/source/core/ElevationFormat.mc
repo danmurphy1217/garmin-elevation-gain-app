@@ -4,7 +4,6 @@ import Toybox.System;
 
 (:glance)
 module ElevationFormat {
-    const METERS_PER_FLOOR = 3.048f;
     const FEET_PER_METER = 3.2808399f;
     const UNIT_FEET = "ft";
     const UNIT_METERS = "m";
@@ -13,23 +12,6 @@ module ElevationFormat {
     function useStatuteUnits() as Boolean {
         var settings = System.getDeviceSettings();
         return settings.elevationUnits == System.UNIT_STATUTE;
-    }
-
-    (:glance)
-    function floorsToMeters(floors as Number) as Float {
-        if (floors <= 0) {
-            return 0.0f;
-        }
-        return floors.toFloat() * METERS_PER_FLOOR;
-    }
-
-    (:glance)
-    function stepsToEstimatedFloors(steps as Number, stepHeightCm as Number) as Number {
-        if (steps <= 0 || stepHeightCm <= 0) {
-            return 0;
-        }
-        var meters = steps.toFloat() * (stepHeightCm.toFloat() / 100.0f);
-        return Math.round(meters / METERS_PER_FLOOR).toNumber();
     }
 
     (:glance)
@@ -72,14 +54,19 @@ module ElevationFormat {
     }
 
     (:glance)
-    function formatCompactElevation(meters as Float, statute as Boolean) as String {
+    function formatCompactNumber(meters as Float, statute as Boolean) as String {
         var displayVal = metersToDisplayValue(meters, statute);
-        var suffix = statute ? UNIT_FEET : UNIT_METERS;
         if (displayVal >= 10000) {
             var kVal = displayVal.toFloat() / 1000.0f;
-            return kVal.format("%.1f") + "k " + suffix;
+            return kVal.format("%.1f") + "k";
         }
-        return formatWithCommas(displayVal) + " " + suffix;
+        return formatWithCommas(displayVal);
+    }
+
+    (:glance)
+    function formatCompactElevation(meters as Float, statute as Boolean) as String {
+        var suffix = statute ? UNIT_FEET : UNIT_METERS;
+        return formatCompactNumber(meters, statute) + " " + suffix;
     }
 
     (:glance)
@@ -90,17 +77,5 @@ module ElevationFormat {
         var monthPart = isoDate.substring(5, 7) as String;
         var dayPart = isoDate.substring(8, 10) as String;
         return monthPart + "/" + dayPart;
-    }
-
-    (:glance)
-    function formatDurationSeconds(totalSeconds as Number) as String {
-        var safe = totalSeconds < 0 ? 0 : totalSeconds;
-        var hours = safe / 3600;
-        var minutes = (safe % 3600) / 60;
-        var seconds = safe % 60;
-        if (hours > 0) {
-            return hours.format("%d") + ":" + minutes.format("%02d") + ":" + seconds.format("%02d");
-        }
-        return minutes.format("%02d") + ":" + seconds.format("%02d");
     }
 }

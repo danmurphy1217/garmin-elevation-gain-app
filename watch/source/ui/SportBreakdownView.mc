@@ -33,6 +33,7 @@ class SportBreakdownView extends WatchUi.View {
         if (summary == null) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, h / 2, Graphics.FONT_SMALL, "No data", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            drawPageDots(dc, cx, h);
             return;
         }
 
@@ -96,11 +97,21 @@ class SportBreakdownView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             cx,
-            (h * 0.88f).toNumber(),
+            (h * 0.85f).toNumber(),
             Graphics.FONT_XTINY,
             syncedLabel,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
+        drawPageDots(dc, cx, h);
+    }
+
+    private function drawPageDots(dc as Dc, cx as Number, h as Number) as Void {
+        var dotY = (h * 0.93f).toNumber();
+        var spacing = 10;
+        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx - spacing / 2, dotY, 3);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(cx + spacing / 2, dotY, 3);
     }
 }
 
@@ -119,12 +130,6 @@ class SportBreakdownDelegate extends WatchUi.BehaviorDelegate {
 
     public function onBack() as Boolean {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
-        return true;
-    }
-
-    public function onSelect() as Boolean {
-        var recorderView = new StairRecorderView();
-        WatchUi.pushView(recorderView, new StairRecorderDelegate(recorderView), WatchUi.SLIDE_LEFT);
         return true;
     }
 

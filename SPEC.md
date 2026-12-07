@@ -23,19 +23,13 @@ A clear, holistic view of total elevation gain per week (outdoor + indoor) with 
 
 ### 1. Multi-Device Connect IQ Watch App (Monkey C)
 
-One Connect IQ `watch-app` (relative layout across modern Garmin devices, not tied to Enduro 3) providing both the **Stair Stepper recorder** and the **Weekly Vert Glance**:
+One lightweight Connect IQ `watch-app` (relative layout across modern Garmin devices, not tied to Enduro 3, `Communications` permission only) focused purely on viewing holistic weekly elevation gain (see Decision D9; users continue recording Stair Stepper through Garmin's native Activities flow):
 
-- **Stair Stepper Activity Recorder:**
-  - Saves natively as **`Stair Stepper`** (`SPORT_FITNESS_EQUIPMENT` / `SUB_SPORT_STAIR_CLIMBING`) — never forces workouts into `Floor Climb`.
-  - Live workout screen: elapsed time, heart rate / zone, live step-based estimate.
-  - **Stop → Save:** Pops up a fast **Floors Climbed** picker right on the watch (pre-filled with step-based estimate if non-zero, quick Up/Down adjustment to match the machine console).
-  - Writes `floors_climbed` and `indoor_ascent_m` (`floors × 10 ft`, stored canonically in meters) to the FIT `session` via `FitContributor`.
-  - v1 intentionally skips Bluetooth FTMS to keep scope simple and reliable.
 - **Weekly Vert Glance (Glance loop):**
   - Mon–Sun training week.
-  - Displays **Total Weekly Elevation Gain**, **Indoor**, and **Outdoor** (automatically rendered in `ft` or `m` per the watch's system `elevationUnits`).
+  - Displays **Total Weekly Elevation Gain**, **Outdoor** (green), and **Indoor** (orange), automatically rendered in `ft` or `m` per the watch's system `elevationUnits`.
 - **Full View (tap into the Glance):**
-  - **Page 1:** Week-over-week comparison (last 6–8 weeks, stacked outdoor + indoor bars + totals).
+  - **Page 1:** Week-over-week comparison (last 6 weeks, stacked green outdoor + orange indoor bars with peak scale; tap any bar to inspect that week's exact total, Outdoor, and Indoor vert).
   - **Page 2:** Current week's breakdown by sport (Trail Run, Ski, Stair Stepper, Hike, etc.) + last-synced timestamp.
 - **App Settings:** `api_url` + `api_token` (decoupled from ingestion so Phase 1 self-hosters and Phase 2 hosted users run the exact same watch binary).
 
@@ -97,7 +91,7 @@ Run two fast empirical checks before building full components:
 
 ### Step 2 — Connect IQ Watch App
 - Install/configure Connect IQ SDK (`monkeyc`) locally.
-- Build multi-device Glance View, Full View (Page 1: week-over-week bar chart; Page 2: per-sport breakdown), and Stair Stepper activity recorder with post-workout Floors Climbed picker + `FitContributor` session fields.
+- Build multi-device Glance View and Full View (Page 1: tappable 6-week stacked bar chart; Page 2: per-sport breakdown).
 - Verify in Garmin Connect IQ Simulator across multiple screen sizes, then sideload to Enduro 3 over USB for real gym testing.
 
 ## Out of Scope for v1 (Future)

@@ -5,8 +5,6 @@ import Toybox.Lang;
 module WeeklyVertClient {
     const PROP_API_URL = "api_url";
     const PROP_API_TOKEN = "api_token";
-    const PROP_STEP_HEIGHT_CM = "step_height_cm";
-    const DEFAULT_STEP_HEIGHT_CM = 20;
 
     const HEADER_AUTHORIZATION = "Authorization";
     const HEADER_ACCEPT = "Accept";
@@ -23,14 +21,6 @@ module WeeklyVertClient {
         STATUS_NETWORK_ERROR = 2,
         STATUS_UNAUTHORIZED = 3,
         STATUS_PARSE_ERROR = 4,
-    }
-
-    function getConfiguredStepHeightCm() as Number {
-        var raw = Properties.getValue(PROP_STEP_HEIGHT_CM);
-        if (raw instanceof Number && raw >= 10 && raw <= 40) {
-            return raw;
-        }
-        return DEFAULT_STEP_HEIGHT_CM;
     }
 
     function getConfiguredApiUrl() as String {

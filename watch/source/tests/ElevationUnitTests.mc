@@ -3,41 +3,23 @@ import Toybox.Test;
 
 module ElevationUnitTests {
     (:test)
-    function testFloorsToMeters(logger as Test.Logger) as Boolean {
-        Test.assertEqual(ElevationFormat.floorsToMeters(0), 0.0f);
-        Test.assertEqual(ElevationFormat.floorsToMeters(-5), 0.0f);
-        var forty = ElevationFormat.floorsToMeters(40);
-        Test.assert(forty > 121.9f && forty < 121.95f);
-        var hundred = ElevationFormat.floorsToMeters(100);
-        Test.assert(hundred > 304.79f && hundred < 304.81f);
-        return true;
-    }
-
-    (:test)
-    function testStepsToEstimatedFloors(logger as Test.Logger) as Boolean {
-        Test.assertEqual(ElevationFormat.stepsToEstimatedFloors(0, 20), 0);
-        Test.assertEqual(ElevationFormat.stepsToEstimatedFloors(1500, 0), 0);
-        Test.assertEqual(ElevationFormat.stepsToEstimatedFloors(1524, 20), 100);
-        return true;
-    }
-
-    (:test)
     function testFormatElevationAndCompact(logger as Test.Logger) as Boolean {
         Test.assertEqual(ElevationFormat.formatElevation(121.92f, true), "400 ft");
         Test.assertEqual(ElevationFormat.formatElevation(121.92f, false), "122 m");
         Test.assertEqual(ElevationFormat.formatElevation(-10.0f, true), "0 ft");
         Test.assertEqual(ElevationFormat.formatElevation(2566.4f, true), "8,420 ft");
+        Test.assertEqual(ElevationFormat.formatCompactNumber(121.92f, true), "400");
+        Test.assertEqual(ElevationFormat.formatCompactNumber(3500.0f, true), "11.5k");
         Test.assertEqual(ElevationFormat.formatCompactElevation(3500.0f, true), "11.5k ft");
         Test.assertEqual(ElevationFormat.formatCompactElevation(2566.4f, false), "2,566 m");
         return true;
     }
 
     (:test)
-    function testDateAndDurationFormatting(logger as Test.Logger) as Boolean {
+    function testDateFormatting(logger as Test.Logger) as Boolean {
         Test.assertEqual(ElevationFormat.formatShortMonthDay("2026-12-06T21:15:00Z"), "12/06");
-        Test.assertEqual(ElevationFormat.formatDurationSeconds(0), "00:00");
-        Test.assertEqual(ElevationFormat.formatDurationSeconds(605), "10:05");
-        Test.assertEqual(ElevationFormat.formatDurationSeconds(3661), "1:01:01");
+        Test.assertEqual(ElevationFormat.formatShortMonthDay("2026-11-30"), "11/30");
+        Test.assertEqual(ElevationFormat.formatShortMonthDay("short"), "short");
         return true;
     }
 

@@ -1,11 +1,12 @@
 # Garmin Connect IQ Watch App (`watch/`)
 
-Multi-device Monkey C watch app (`minApiLevel="4.2.0"`, strict `-l 3` type checking) providing:
+Multi-device Monkey C watch app (`minApiLevel="4.2.0"`, strict `-l 3` type checking, `Communications` permission only) focused strictly on viewing holistic Mon–Sun weekly elevation gain (outdoor + indoor):
 
-- **Weekly Vert Glance:** Mon–Sun Total, Outdoor, and Indoor elevation gain (auto-formatted in `ft` or `m` per watch settings).
-- **Full View — Page 1 (`WeeklyHistoryView`):** Week-over-week stacked bar chart (outdoor + indoor) for the last 6 weeks. Press **Down** for Page 2, **Start** to record a Stair Stepper workout, or **Menu** to refresh.
+- **Weekly Vert Glance:** Mon–Sun Total, Outdoor (green), and Indoor (orange) elevation gain, dynamically sized with `dc.getFontHeight()` / `dc.getTextWidthInPixels()` across watch screens and auto-formatted in `ft` or `m` per watch settings.
+- **Full View — Page 1 (`WeeklyHistoryView`):** Week-over-week stacked bar chart (uniform green Outdoor + orange Indoor across the last 6 weeks) with peak scale label. **Tap any bar** (or press **Start** on non-touch watches) to inspect that week's exact total, Outdoor, and Indoor vert; swipe up / press **Down** for Page 2; long-press **Menu** to refresh.
 - **Full View — Page 2 (`SportBreakdownView`):** Current week's per-sport breakdown + sync date.
-- **Stair Stepper Recorder (`StairRecorderView` + `FloorsPickerView`):** Saves natively as `Stair Stepper` (`SPORT_FITNESS_EQUIPMENT` / `SUB_SPORT_STAIR_CLIMBING`). On **Stop → Save (Enter Floors)**, pops up a Floors Climbed picker (Up/Down adjusts floors, Menu toggles `±1` / `±10`, Start saves) and writes `indoor_ascent_m` (`fieldId=0`) and `floors_climbed` (`fieldId=1`) to the FIT session via `FitContributor`.
+
+Record Stair Stepper workouts normally through Garmin's built-in **Activities → Stair Stepper** flow — the Cloudflare Worker patches indoor elevation automatically on sync.
 
 ## Prerequisites
 
@@ -52,7 +53,6 @@ To bake your Worker URL and `API_TOKEN` locally into your `.prg` without ever co
    <properties>
        <property id="api_url" type="string">https://your-worker.workers.dev/v1/weekly-vert</property>
        <property id="api_token" type="string">YOUR_API_TOKEN</property>
-       <property id="step_height_cm" type="number">20</property>
    </properties>
    ```
 2. Create `watch/local.jungle` (gitignored):
