@@ -1,0 +1,23 @@
+{
+  "name": "garmin_refresh_di_token",
+  "scrubbed": true,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://diauth.garmin.com/di-oauth2-service/oauth/token"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "access_token": "redacted-new-access-token",
+          "refresh_token": "redacted-rotated-refresh-token",
+          "expires_in": 96835
+        }
+      }
+    }
+  ]
+}

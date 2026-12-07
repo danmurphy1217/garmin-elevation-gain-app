@@ -1,0 +1,59 @@
+{
+  "name": "garmin_list_activities",
+  "scrubbed": true,
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://connectapi.garmin.com/activitylist-service/activities/search/activities?start=0&limit=3"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": [
+          {
+            "activityId": 9000000001,
+            "activityName": "Stair Stepper",
+            "startTimeGMT": "2026-12-06 19:13:48",
+            "beginTimestamp": 1796584428000,
+            "activityType": {
+              "typeKey": "stair_climbing",
+              "typeId": 31
+            },
+            "elevationGain": 0.0,
+            "floorsClimbed": 0.0,
+            "steps": 1318
+          },
+          {
+            "activityId": 9000000002,
+            "activityName": "Strength",
+            "startTimeGMT": "2026-12-06 18:42:01",
+            "beginTimestamp": 1796582521000,
+            "activityType": {
+              "typeKey": "strength_training",
+              "typeId": 13
+            },
+            "elevationGain": null,
+            "floorsClimbed": null,
+            "steps": 10
+          },
+          {
+            "activityId": 9000000003,
+            "activityName": "Trail Run",
+            "startTimeGMT": "2026-12-05 15:00:00",
+            "beginTimestamp": 1796482800000,
+            "activityType": {
+              "typeKey": "trail_running",
+              "typeId": 6
+            },
+            "elevationGain": 512.5,
+            "floorsClimbed": null,
+            "steps": 9400
+          }
+        ]
+      }
+    }
+  ]
+}

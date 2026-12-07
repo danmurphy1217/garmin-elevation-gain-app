@@ -1,0 +1,32 @@
+{
+  "name": "garmin_ciq_display_info",
+  "scrubbed": true,
+  "interactions": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://connectapi.garmin.com/activity-service/activity/9000000001/connectIQDisplayInfo"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": [
+          {
+            "appID": "00000000-0000-0000-0000-000000000001",
+            "fieldNumber": 0,
+            "key": "indoor_ascent_m",
+            "value": 121.92
+          },
+          {
+            "appID": "00000000-0000-0000-0000-000000000001",
+            "fieldNumber": 1,
+            "key": "floors_climbed",
+            "value": 40
+          }
+        ]
+      }
+    }
+  ]
+}
