@@ -41,9 +41,35 @@ SDK=$(cat "$HOME/Library/Application Support/Garmin/ConnectIQ/current-sdk.cfg")
   --unit-test
 ```
 
-## Sideload to Your Watch Over USB
+## Local Sideload & Simulator Configuration (Gitignored)
 
-1. Build `watch/bin/WeeklyVert.prg` targeting your watch model (e.g. `-d enduro3`).
-2. Connect your watch over USB (on macOS, use Android File Transfer / OpenMTP for MTP devices like Enduro 3).
-3. Copy `watch/bin/WeeklyVert.prg` into `GARMIN/Apps/` on the watch.
-4. Configure **Worker API URL** (`https://<your-worker>.workers.dev/v1/weekly-vert`) and **API Bearer Token** (`API_TOKEN`) in the Connect IQ mobile app settings (or Simulator → File → Edit Persistent Storage → Edit Application.Properties Data).
+Raw USB-sideloaded `.prg` files on a physical Garmin watch do not expose Connect IQ Mobile's App Settings UI (only Connect IQ Store / private Beta installs do), and CLI `monkeydo` does not upload `-settings.json` to the Simulator's App Settings Editor.
+
+To bake your Worker URL and `API_TOKEN` locally into your `.prg` without ever committing secrets:
+
+1. Create `watch/resources-local/settings/properties.xml` (gitignored):
+   ```xml
+   <properties>
+       <property id="api_url" type="string">https://your-worker.workers.dev/v1/weekly-vert</property>
+       <property id="api_token" type="string">YOUR_API_TOKEN</property>
+       <property id="step_height_cm" type="number">20</property>
+   </properties>
+   ```
+2. Create `watch/local.jungle` (gitignored):
+   ```ini
+   base.resourcePath = resources;resources-local
+   ```
+3. Build using both jungle files:
+   ```bash
+   SDK=$(cat "$HOME/Library/Application Support/Garmin/ConnectIQ/current-sdk.cfg")
+   "$SDK/bin/monkeyc" \
+     -f "watch/monkey.jungle;watch/local.jungle" \
+     -o watch/bin/WeeklyVert-enduro3.prg \
+     -y "$HOME/.garmin/developer_key.der" \
+     -d enduro3 \
+     -l 3 \
+     -w
+   ```
+   Then run in the Simulator (`"$SDK/bin/monkeydo" "$PWD/watch/bin/WeeklyVert-enduro3.prg" enduro3`) or copy `watch/bin/WeeklyVert-enduro3.prg` into `GARMIN/Apps/` on your watch over USB (on macOS, use OpenMTP or Android File Transfer for MTP devices like Enduro 3).
+
+> **Note:** Standard builds (`-f watch/monkey.jungle`) use `watch/resources-defaults/settings/properties.xml` with empty defaults so Connect IQ Store / private Beta installs configure `api_url` and `api_token` cleanly through Connect IQ Mobile settings.

@@ -37,6 +37,8 @@ gen/
 *.mir
 *.debug.xml
 monkey.jungle.local
+local.jungle
+watch/resources-local/
 
 # Node / TypeScript / Cloudflare Wrangler
 node_modules/
