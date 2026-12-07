@@ -2,6 +2,51 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
+module WeeklyChartLayout {
+    const TAP_PAD_X = 24;
+    const TAP_PAD_TOP = 30;
+    const TAP_PAD_BOTTOM = 44;
+
+    // Maps a touch (x, y) on the 6-week chart (oldest on left, newest on right)
+    // to a week index (0 = current week, barCount - 1 = oldest), or -1 if outside.
+    function weekIndexForTap(
+        x as Number,
+        y as Number,
+        chartLeft as Number,
+        chartWidth as Number,
+        chartTop as Number,
+        chartBottom as Number,
+        barCount as Number
+    ) as Number {
+        if (barCount <= 0 || chartWidth <= 0) {
+            return -1;
+        }
+        if (y < chartTop - TAP_PAD_TOP || y > chartBottom + TAP_PAD_BOTTOM) {
+            return -1;
+        }
+        if (x < chartLeft - TAP_PAD_X || x > chartLeft + chartWidth + TAP_PAD_X) {
+            return -1;
+        }
+
+        var relX = x - chartLeft;
+        if (relX < 0) {
+            relX = 0;
+        }
+        if (relX >= chartWidth) {
+            relX = chartWidth - 1;
+        }
+
+        var pos = (relX * barCount) / chartWidth;
+        if (pos < 0) {
+            pos = 0;
+        }
+        if (pos >= barCount) {
+            pos = barCount - 1;
+        }
+        return barCount - 1 - pos;
+    }
+}
+
 class WeeklyHistoryView extends WatchUi.View {
     private const MAX_BARS = 6;
     private const LABEL_OUTDOOR = "Outdoor ";
@@ -77,34 +122,19 @@ class WeeklyHistoryView extends WatchUi.View {
     }
 
     public function selectBarAt(x as Number, y as Number) as Boolean {
-        if (_barCount <= 0 || _chartWidth <= 0) {
+        var weekIdx = WeeklyChartLayout.weekIndexForTap(
+            x,
+            y,
+            _chartLeft,
+            _chartWidth,
+            _chartTop,
+            _chartBottom,
+            _barCount
+        );
+        if (weekIdx < 0) {
             return false;
         }
-        if (y < _chartTop - 16 || y > _chartBottom + 36) {
-            return false;
-        }
-        if (x < _chartLeft - 12 || x > _chartLeft + _chartWidth + 12) {
-            return false;
-        }
-
-        var relX = x - _chartLeft;
-        if (relX < 0) {
-            relX = 0;
-        }
-        if (relX >= _chartWidth) {
-            relX = _chartWidth - 1;
-        }
-
-        var pos = (relX * _barCount) / _chartWidth;
-        if (pos < 0) {
-            pos = 0;
-        }
-        if (pos >= _barCount) {
-            pos = _barCount - 1;
-        }
-
-        // Chart renders oldest on left (pos=0) -> newest on right (pos=count-1).
-        _selectedWeekIdx = _barCount - 1 - pos;
+        _selectedWeekIdx = weekIdx;
         WatchUi.requestUpdate();
         return true;
     }
@@ -339,15 +369,20 @@ class WeeklyHistoryDelegate extends WatchUi.BehaviorDelegate {
         _view = view;
     }
 
+    // Do not override onSelect(): BehaviorDelegate maps screen taps to onSelect()
+    // before onTap(), which would consume touch coordinates on touchscreen watches.
     public function onTap(clickEvent as WatchUi.ClickEvent) as Boolean {
         var coords = clickEvent.getCoordinates();
         _view.selectBarAt(coords[0], coords[1]);
         return true;
     }
 
-    public function onSelect() as Boolean {
-        _view.cycleSelectedWeek();
-        return true;
+    public function onKey(keyEvent as WatchUi.KeyEvent) as Boolean {
+        if (keyEvent.getKey() == WatchUi.KEY_ENTER) {
+            _view.cycleSelectedWeek();
+            return true;
+        }
+        return false;
     }
 
     public function onNextPage() as Boolean {
