@@ -31,3 +31,14 @@ Numbered product and architecture decisions, with dates and reasoning so future 
 ## D7 — Mon–Sun Training Week & Canonical Meter Units (2026-12-06)
 - **Decision:** Weekly totals use a **Mon–Sun** calendar week (with rolling 7-day also available in JSON). All elevation values in FIT developer fields, KV, and JSON APIs are stored in **meters** (`*_m`) and converted to `ft` or `m` on the watch from device settings.
 - **Reasoning:** Mon–Sun matches standard training blocks; canonical meters prevent unit-mismatch bugs across devices and regions.
+
+## D8 — Step 0 Empirical Findings: Native `Stair Stepper` Patching & Encrypted Rotating KV Tokens (2026-12-07)
+- **Verified facts:**
+  1. `PUT /activity-service/activity/{id}` updates `summaryDTO.floorsClimbed` and `summaryDTO.elevationGain` **in-place** on native `stair_climbing` (`Stair Stepper`, `typeId=31`) activities without changing the activity type, and Garmin Connect rolls the patched ascent directly into native **Reports → Progress Summary → Total Ascent**.
+  2. Cloudflare Workers reach both `connectapi.garmin.com` (`200 OK`) and `diauth.garmin.com/di-oauth2-service/oauth/token` (`200 OK`, ~27h access token TTL) using Garmin's DI OAuth2 flow without Cloudflare WAF blocks.
+  3. Garmin **rotates `refresh_token`** on every DI token refresh (`refresh_token_rotated: true`).
+  4. Native `stair_climbing` activities can carry recorded `steps` (and historical edited activities can have `elevationGain > 0` with `floorsClimbed = null`).
+- **Architectural consequences:**
+  - Keep Stair Stepper sessions saved as native `stair_climbing` and patch in place.
+  - Persist active Garmin DI tokens **encrypted in Cloudflare KV** (using a Worker encryption secret) rather than a static read-only secret so rotated refresh tokens survive across cron invocations.
+  - Resolve indoor climbing ascent in priority order: `FitContributor` → `floors × 10 ft` → existing positive native `elevationGain` → `steps × step_height`.
