@@ -4,7 +4,7 @@ import {
   type SyncRunResult,
 } from "@/contracts/garmin";
 import type { Clock, GarminProvider, SyncService, VertStore } from "@/contracts/ports";
-import type { NormalizedActivity } from "@/contracts/weeklyVert";
+import { GarminSportKey, type NormalizedActivity } from "@/contracts/weeklyVert";
 import { aggregateWeeklyVert } from "@/core/aggregate";
 import { computeStairStepperPatch } from "@/core/elevation";
 
@@ -82,7 +82,7 @@ export class GarminSyncService implements SyncService {
 
     for (const activity of fetched) {
       const needsCiqLookup =
-        activity.sport === "stair_climbing" &&
+        activity.sport === GarminSportKey.StairClimbing &&
         (activity.nativeElevationGainM === null || activity.nativeElevationGainM === 0);
 
       if (needsCiqLookup && ciqLookups < this.maxCiqLookupsPerRun) {

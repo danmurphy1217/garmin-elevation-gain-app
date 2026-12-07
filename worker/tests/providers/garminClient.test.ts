@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { IndoorAscentSource } from "@/contracts/weeklyVert";
 import { GarminApiError, GarminConnectClient, type FetchLike } from "@/providers/garminClient";
 import { buildGarminTokenState } from "@tests/factories/summaryFactory";
 import { createCassetteReplay } from "@tests/helpers/cassetteFetch";
@@ -76,7 +77,7 @@ describe("GarminConnectClient (cassette replay)", () => {
         activityId: "9000000001",
         floorsClimbed: 40,
         elevationGainM: 121.92,
-        source: "fit_contributor",
+        source: IndoorAscentSource.FitContributor,
       },
       vi.fn(async () => undefined),
     );

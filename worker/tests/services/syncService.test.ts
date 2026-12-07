@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GarminProvider } from "@/contracts/ports";
+import { GarminSportKey, IndoorAscentSource } from "@/contracts/weeklyVert";
 import { GarminSyncService, TokensNotConfiguredError } from "@/services/syncService";
 import { CloudflareKvVertStore } from "@/storage/kvStore";
 import { buildActivity, buildStairStepperActivity } from "@tests/factories/activityFactory";
@@ -48,7 +49,7 @@ describe("GarminSyncService", () => {
     });
     const outdoorRun = buildActivity({
       activityId: "run-1",
-      sport: "trail_running",
+      sport: GarminSportKey.TrailRunning,
       startTimeUtc: "2026-12-07T11:00:00Z",
       nativeElevationGainM: 500,
     });
@@ -81,7 +82,7 @@ describe("GarminSyncService", () => {
         activityId: "stepper-1",
         floorsClimbed: 40,
         elevationGainM: 121.92,
-        source: "fit_contributor",
+        source: IndoorAscentSource.FitContributor,
       },
       expect.any(Function),
     );

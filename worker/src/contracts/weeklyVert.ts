@@ -6,14 +6,41 @@ export const WEEK_STARTS_ON = "monday" as const;
 export const METERS_PER_FLOOR = 3.048;
 export const DEFAULT_METERS_PER_STEP = 0.2032;
 
-export const IndoorAscentSourceSchema = z.enum([
-  "fit_contributor",
-  "floors",
-  "native",
-  "steps",
-  "none",
+export enum GarminSportKey {
+  StairClimbing = "stair_climbing",
+  FloorClimbing = "floor_climbing",
+  TrailRunning = "trail_running",
+  Running = "running",
+  TreadmillRunning = "treadmill_running",
+  Hiking = "hiking",
+  Mountaineering = "mountaineering",
+  BackcountrySkiing = "backcountry_skiing",
+  BackcountrySkiingSnowboardingWs = "backcountry_skiing_snowboarding_ws",
+  ResortSkiing = "resort_skiing",
+  CrossCountrySkiingWs = "cross_country_skiing_ws",
+  Cycling = "cycling",
+  MountainBiking = "mountain_biking",
+  GravelCycling = "gravel_cycling",
+  Walking = "walking",
+  StrengthTraining = "strength_training",
+}
+
+export enum IndoorAscentSource {
+  FitContributor = "fit_contributor",
+  Floors = "floors",
+  Native = "native",
+  Steps = "steps",
+  None = "none",
+}
+
+export const IndoorAscentSourceSchema = z.nativeEnum(IndoorAscentSource);
+
+export const PatchAscentSourceSchema = z.enum([
+  IndoorAscentSource.FitContributor,
+  IndoorAscentSource.Floors,
+  IndoorAscentSource.Steps,
 ]);
-export type IndoorAscentSource = z.infer<typeof IndoorAscentSourceSchema>;
+export type PatchAscentSource = z.infer<typeof PatchAscentSourceSchema>;
 
 export const NormalizedActivitySchema = z.object({
   activityId: z.string().min(1),
@@ -76,6 +103,6 @@ export const IndoorPatchCandidateSchema = z.object({
   activityId: z.string().min(1),
   floorsClimbed: z.number().positive(),
   elevationGainM: z.number().positive(),
-  source: z.enum(["fit_contributor", "floors", "steps"]),
+  source: PatchAscentSourceSchema,
 });
 export type IndoorPatchCandidate = z.infer<typeof IndoorPatchCandidateSchema>;
