@@ -30,12 +30,16 @@ Three clean, decoupled components — `$0/mo` to self-host and multi-device acro
    - Displays a proportional 5-segment battery arc, date, chunky hero time, 3 tabular rows (**`ELEV. GAIN`** subscribed live to our Weekly Elevation complication, **`WEEKLY DIST`** summed Mon–Sun across all on-watch activities, and **`HEART RATE`**), and a 1-bit halftone Sunrise/Sunset horizon (touch-and-hold flips Sunrise `↑` ↔ Sunset `↓`; touch-and-hold `ELEV. GAIN` launches the Weekly Elevation app).
    - Includes **Stealth Dark**, **E-Ink Paper**, and **Alpine White** themes via Connect IQ settings.
 
-## Fork & Self-Host Quickstart (~10 Minutes)
+## Fork & Self-Host Quickstart (~3 Minutes)
 
-1. **Deploy the `$0/mo` Cloudflare Worker:** Follow [`worker/README.md`](worker/README.md) (create a Cloudflare KV namespace, set `USER_TIMEZONE`, upload `API_TOKEN` + `TOKEN_ENCRYPTION_KEY`, deploy, and seed encrypted Garmin tokens with `uv run scripts/bootstrap_kv_tokens.py --fresh-login`).
-2. **Install the Weekly Elevation Watch App:** Follow [`watch/README.md`](watch/README.md) to either:
-   - Package `watch/bin/WeeklyVert.iq` (`monkeyc -e`) and upload to your Garmin Developer Dashboard as a private Beta (wireless updates + Connect IQ Mobile settings for `api_url` and `api_token`), **or**
-   - Bake your credentials into gitignored `watch/local.jungle` + `watch/resources-local/settings/properties.xml` and sideload `watch/bin/WeeklyVert-<device>-local.prg` to `GARMIN/Apps/` over USB.
+1. **Deploy your `$0/mo` Cloudflare Worker in one command** (idempotent — safe to re-run anytime; requires Node.js 20+ and [`uv`](https://docs.astral.sh/uv/)):
+   ```bash
+   git clone https://github.com/danmurphy1217/garmin-elevation-gain-app.git
+   cd garmin-elevation-gain-app
+   uv run scripts/setup_worker.py
+   ```
+   This automatically handles Cloudflare login, creates/reuses your `VERT_KV` namespace in gitignored `worker/wrangler.local.jsonc`, generates & uploads `API_TOKEN` + `TOKEN_ENCRYPTION_KEY`, deploys the Worker, seeds encrypted Garmin tokens, verifies live sync, and prints your Worker URL. (Manual steps are also documented in [`worker/README.md`](worker/README.md).)
+2. **Install the Weekly Elevation Watch App:** Follow [`watch/README.md`](watch/README.md) to install from the Connect IQ Store (once approved) or upload `watch/bin/WeeklyVert.iq` as a private Beta, then paste your Worker API URL and `API_TOKEN` into **Connect IQ Mobile → Weekly Elevation → Settings**. (For USB sideloading, pass `--write-watch-local-props` to `setup_worker.py`.)
 3. **(Optional) Install the Alpine Elevation Watch Face:** Follow [`watchface/README.md`](watchface/README.md) to build `watchface/bin/AlpineElevation.iq` (for live theme switching) or sideload `watchface/bin/AlpineElevation-<device>.prg`.
 
 ## Repository Layout

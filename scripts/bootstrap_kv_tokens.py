@@ -84,27 +84,35 @@ def obtain_tokens(tokenstore: Path, force_login: bool) -> GarminTokenPayload:
     return GarminTokenPayload.model_validate_json(client.client.dumps())
 
 
-def upload_to_kv(worker_dir: Path, envelope: EncryptedEnvelope) -> None:
+def upload_to_kv(
+    worker_dir: Path,
+    envelope: EncryptedEnvelope,
+    wrangler_config: str | None = None,
+) -> None:
     fd, tmp_path = tempfile.mkstemp(prefix="garmin_kv_", suffix=".json")
     try:
         os.chmod(tmp_path, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(envelope.model_dump_json())
 
+        cmd = [
+            "npx",
+            "wrangler",
+            "kv",
+            "key",
+            "put",
+            "--binding",
+            "VERT_KV",
+            "--remote",
+            KV_KEY,
+            "--path",
+            tmp_path,
+        ]
+        if wrangler_config:
+            cmd.extend(["--config", wrangler_config])
+
         subprocess.run(
-            [
-                "npx",
-                "wrangler",
-                "kv",
-                "key",
-                "put",
-                "--binding",
-                "VERT_KV",
-                "--remote",
-                KV_KEY,
-                "--path",
-                tmp_path,
-            ],
+            cmd,
             cwd=worker_dir,
             check=True,
         )
@@ -131,6 +139,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="worker",
         help="Path to the Cloudflare Worker directory containing wrangler.jsonc",
     )
+    parser.add_argument(
+        "--wrangler-config",
+        default=None,
+        help="Optional wrangler config filename inside worker-dir (e.g. wrangler.local.jsonc)",
+    )
     return parser
 
 
@@ -139,9 +152,13 @@ def main() -> int:
     base64_key = os.getenv("TOKEN_ENCRYPTION_KEY") or getpass.getpass(
         "TOKEN_ENCRYPTION_KEY (base64 32-byte key, hidden): "
     )
+    worker_dir = Path(args.worker_dir).resolve()
+    wrangler_config = args.wrangler_config
+    if wrangler_config is None and (worker_dir / "wrangler.local.jsonc").exists():
+        wrangler_config = "wrangler.local.jsonc"
     tokens = obtain_tokens(Path(args.tokenstore).expanduser(), args.fresh_login)
     envelope = encrypt_tokens(tokens, base64_key)
-    upload_to_kv(Path(args.worker_dir).resolve(), envelope)
+    upload_to_kv(worker_dir, envelope, wrangler_config=wrangler_config)
     print(f"Uploaded encrypted Garmin tokens to Cloudflare KV key '{KV_KEY}'.")
     return 0
 
