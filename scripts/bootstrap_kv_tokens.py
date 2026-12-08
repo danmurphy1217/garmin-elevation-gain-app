@@ -97,6 +97,7 @@ def upload_to_kv(
 
         cmd = [
             "npx",
+            "--yes",
             "wrangler",
             "kv",
             "key",
