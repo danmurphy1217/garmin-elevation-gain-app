@@ -18,7 +18,29 @@ npm install
 npm run check   # tsc (src + tests) + eslint + vitest (including AST import guard)
 ```
 
-## Self-Host Deployment (5 Minutes)
+## One-Command Self-Host Setup (Recommended, Idempotent)
+
+Requires a free Cloudflare account, Node.js 20+, and [`uv`](https://docs.astral.sh/uv/):
+
+```bash
+uv run scripts/setup_worker.py
+```
+
+The installer is **idempotent** (safe to re-run anytime — reuses your existing Wrangler login, `VERT_KV` namespace, `worker/wrangler.local.jsonc`, secrets in `~/.garmin/weekly_vert_secrets.json`, and remote Garmin tokens):
+
+- Installs `worker/` npm dependencies if needed
+- Logs in to Cloudflare Wrangler (if not already authenticated)
+- Creates or reuses the `VERT_KV` namespace and writes gitignored `worker/wrangler.local.jsonc` (leaving `worker/wrangler.jsonc` untouched)
+- Generates or reuses `API_TOKEN` + `TOKEN_ENCRYPTION_KEY` (saved locally with `0600` permissions) and syncs them to Cloudflare
+- Deploys the Worker, seeds encrypted Garmin DI OAuth tokens into KV (if missing), runs a live sync check, and prints the exact Worker URL for your Connect IQ watch app settings
+
+Useful flags:
+- `--timezone America/Denver` — set timezone non-interactively
+- `--write-watch-local-props` — also generate gitignored `watch/resources-local/settings/properties.xml` for USB sideloading
+- `--relogin-garmin` — force a fresh Garmin login and refresh KV tokens
+- `--rotate-api-token` — rotate `API_TOKEN` without touching `TOKEN_ENCRYPTION_KEY`
+
+## Manual Deployment (Alternative)
 
 1. **Authenticate Wrangler** (free Cloudflare account):
    ```bash

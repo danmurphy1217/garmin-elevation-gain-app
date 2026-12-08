@@ -21,17 +21,23 @@ A clear, holistic view of total elevation gain per week (outdoor + indoor) with 
 
 ## Architecture & Components
 
-### 1. Multi-Device Connect IQ Watch App (Monkey C)
+### 1. Multi-Device Connect IQ Watch App (`watch/`, Monkey C)
 
-One lightweight Connect IQ `watch-app` (relative layout across modern Garmin devices, not tied to Enduro 3, `Communications` permission only) focused purely on viewing holistic weekly elevation gain (see Decision D9; users continue recording Stair Stepper through Garmin's native Activities flow):
+One lightweight Connect IQ `watch-app` (relative layout across modern Garmin devices, not tied to Enduro 3) focused purely on viewing holistic weekly elevation gain (see Decisions D9 & D10; users continue recording Stair Stepper through Garmin's native Activities flow):
 
-- **Weekly Vert Glance (Glance loop):**
+- **Weekly Elevation Glance (Glance loop):**
   - Mon–Sun training week.
   - Displays **Total Weekly Elevation Gain**, **Outdoor** (green), and **Indoor** (orange), automatically rendered in `ft` or `m` per the watch's system `elevationUnits`.
 - **Full View (tap into the Glance):**
   - **Page 1:** Week-over-week comparison (last 6 weeks, stacked green outdoor + orange indoor bars with peak scale; tap any bar to inspect that week's exact total, Outdoor, and Indoor vert).
   - **Page 2:** Current week's breakdown by sport (Trail Run, Ski, Stair Stepper, Hike, etc.) + last-synced timestamp.
+- **Watch Face Complication + 30-Min Background Sync:**
+  - Publishes Mon–Sun total weekly elevation (`Weekly Elevation` / `ELEV`) as a public Connect IQ Complication (`id="0"`) and refreshes automatically every 30 minutes via `Background` temporal events.
 - **App Settings:** `api_url` + `api_token` (decoupled from ingestion so Phase 1 self-hosters and Phase 2 hosted users run the exact same watch binary).
+
+### 1b. Optional Companion Watch Face (`watchface/`, Monkey C)
+
+Because Garmin's built-in stock watch faces cannot display third-party Connect IQ Complications (Decision D10), `watchface/` provides **Alpine Elevation** — an editorial monochrome Connect IQ `watchface` with custom bitmap fonts (`AvenirNext-Heavy` + `CourierNew-Bold`), proportional 5-segment battery arc, live `ELEV. GAIN` (subscribing to our Complication), Mon–Sun `WEEKLY DIST` across all on-watch activities, live `HEART RATE`, a 1-bit halftone Sunrise/Sunset horizon (touch-and-hold flips Sunrise ↔ Sunset), and 3 built-in themes (`Stealth Dark`, `E-Ink Paper`, `Alpine White`).
 
 ### 2. Cloud Sync Bridge (Cloudflare Worker + KV, $0/mo)
 
@@ -99,4 +105,4 @@ Run two fast empirical checks before building full components:
 - Bluetooth FTMS machine pairing (StairMaster, Matrix ClimbMill, Technogym, Life Fitness).
 - Additional indoor activities (treadmill incline, VersaClimber).
 - Standalone web dashboard (backup only if watch + Garmin Connect ever fall short).
-- Watch face Complication (nice follow-up once the Glance is live on CIQ 4.2+ devices).
+- Peak / season vertical goal progress view (e.g., Aconcagua / Rainier / Everest combined outdoor + indoor tracker).
