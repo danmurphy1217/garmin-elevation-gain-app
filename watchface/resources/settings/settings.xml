@@ -1,0 +1,9 @@
+<settings>
+    <setting propertyKey="@Properties.theme_mode" title="@Strings.SettingThemeTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.ThemeDark</listEntry>
+            <listEntry value="1">@Strings.ThemePaper</listEntry>
+            <listEntry value="2">@Strings.ThemeWhite</listEntry>
+        </settingConfig>
+    </setting>
+</settings>

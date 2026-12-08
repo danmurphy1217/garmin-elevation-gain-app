@@ -1,0 +1,593 @@
+import Toybox.Application.Properties;
+import Toybox.Complications;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+import Toybox.WatchUi;
+
+class AlpineElevationFaceView extends WatchUi.WatchFace {
+    private const PROP_THEME_MODE = "theme_mode";
+
+    private const COMP_LONG_LABEL = "Weekly Elevation";
+    private const COMP_SHORT_LABEL = "ELEV";
+    private const COMP_LEGACY_LONG_LABEL = "Weekly Vert";
+    private const COMP_LEGACY_SHORT_LABEL = "VERT";
+
+    private const ROW_LABEL_ELEV = "ELEV. GAIN";
+    private const ROW_LABEL_DIST = "WEEKLY DIST";
+    private const ROW_LABEL_HR = "HEART RATE";
+
+    private var _timeFont as WatchUi.FontResource?;
+    private var _monoFont as WatchUi.FontResource?;
+    private var _smallFont as WatchUi.FontResource?;
+
+    private var _themeMode as Number = WatchFaceFormat.THEME_DARK;
+    private var _elevComplicationId as Complications.Id? = null;
+    private var _elevDisplayRaw as String = WatchFaceFormat.PLACEHOLDER_VALUE;
+    private var _weeklyDistanceMeters as Float = 0.0f;
+    private var _fallbackRunDistanceId as Complications.Id? = null;
+    private var _fallbackRunDistanceMeters as Float = 0.0f;
+    private var _sunriseId as Complications.Id? = null;
+    private var _sunsetId as Complications.Id? = null;
+    private var _sunriseSec as Number? = null;
+    private var _sunsetSec as Number? = null;
+
+    private var _lastDistanceMinute as Number = -1;
+    private var _screenHeight as Number = 280;
+
+    public function initialize() {
+        WatchFace.initialize();
+        reloadThemeSetting();
+    }
+
+    public function onLayout(dc as Dc) as Void {
+        _timeFont = WatchUi.loadResource(Rez.Fonts.AlpineTimeFont) as WatchUi.FontResource;
+        _monoFont = WatchUi.loadResource(Rez.Fonts.AlpineMonoFont) as WatchUi.FontResource;
+        _smallFont = WatchUi.loadResource(Rez.Fonts.AlpineSmallFont) as WatchUi.FontResource;
+    }
+
+    public function onShow() as Void {
+        reloadThemeSetting();
+        subscribeToComplications();
+        refreshWeeklyDistance(true);
+    }
+
+    public function onHide() as Void {
+        if (Toybox has :Complications) {
+            try {
+                Complications.unsubscribeFromAllUpdates();
+                Complications.registerComplicationChangeCallback(null);
+            } catch (ex) {
+                // Safe no-op on exit.
+            }
+        }
+    }
+
+    public function reloadThemeSetting() as Void {
+        try {
+            var raw = Properties.getValue(PROP_THEME_MODE);
+            if (raw instanceof Number && raw >= 0 && raw <= 2) {
+                _themeMode = raw;
+            }
+        } catch (ex) {
+            _themeMode = WatchFaceFormat.THEME_DARK;
+        }
+    }
+
+    public function onComplicationChanged(id as Complications.Id) as Void {
+        if (!(Toybox has :Complications)) {
+            return;
+        }
+        try {
+            var comp = Complications.getComplication(id);
+            if (_elevComplicationId != null && id.equals(_elevComplicationId)) {
+                updateElevationFromComplication(comp);
+                WatchUi.requestUpdate();
+            } else if (_fallbackRunDistanceId != null && id.equals(_fallbackRunDistanceId)) {
+                updateFallbackDistanceFromComplication(comp);
+                WatchUi.requestUpdate();
+            } else if (_sunriseId != null && id.equals(_sunriseId)) {
+                updateSunTimeFromComplication(comp, true);
+                WatchUi.requestUpdate();
+            } else if (_sunsetId != null && id.equals(_sunsetId)) {
+                updateSunTimeFromComplication(comp, false);
+                WatchUi.requestUpdate();
+            }
+        } catch (ex) {
+            // Safe no-op if complication becomes unavailable.
+        }
+    }
+
+    public function getElevationComplicationId() as Complications.Id? {
+        return _elevComplicationId;
+    }
+
+    public function isElevationPressTarget(y as Number) as Boolean {
+        return y >= (_screenHeight * 0.45f).toNumber() && y <= (_screenHeight * 0.56f).toNumber();
+    }
+
+    private function subscribeToComplications() as Void {
+        if (!(Toybox has :Complications)) {
+            return;
+        }
+        try {
+            Complications.registerComplicationChangeCallback(method(:onComplicationChanged));
+            var iter = Complications.getComplications();
+            var comp = iter.next();
+            while (comp != null) {
+                var id = comp.complicationId;
+                if (id != null) {
+                    var cType = comp.getType();
+                    if (isWeeklyElevationComplication(comp)) {
+                        _elevComplicationId = id;
+                        Complications.subscribeToUpdates(id);
+                        updateElevationFromComplication(comp);
+                    } else if (cType == Complications.COMPLICATION_TYPE_WEEKLY_RUN_DISTANCE) {
+                        _fallbackRunDistanceId = id;
+                        Complications.subscribeToUpdates(id);
+                        updateFallbackDistanceFromComplication(comp);
+                    } else if (cType == Complications.COMPLICATION_TYPE_SUNRISE) {
+                        _sunriseId = id;
+                        Complications.subscribeToUpdates(id);
+                        updateSunTimeFromComplication(comp, true);
+                    } else if (cType == Complications.COMPLICATION_TYPE_SUNSET) {
+                        _sunsetId = id;
+                        Complications.subscribeToUpdates(id);
+                        updateSunTimeFromComplication(comp, false);
+                    }
+                }
+                comp = iter.next();
+            }
+        } catch (ex) {
+            // Safe no-op if complications service is unavailable.
+        }
+    }
+
+    private function isWeeklyElevationComplication(comp as Complications.Complication) as Boolean {
+        var longLabel = comp.longLabel;
+        if (longLabel != null && (longLabel.equals(COMP_LONG_LABEL) || longLabel.equals(COMP_LEGACY_LONG_LABEL))) {
+            return true;
+        }
+        var shortLabel = comp.shortLabel;
+        if (shortLabel != null && (shortLabel.equals(COMP_SHORT_LABEL) || shortLabel.equals(COMP_LEGACY_SHORT_LABEL))) {
+            return true;
+        }
+        return false;
+    }
+
+    private function updateElevationFromComplication(comp as Complications.Complication) as Void {
+        var val = comp.value;
+        if (val == null) {
+            return;
+        }
+        if (val instanceof String) {
+            var trimmed = WatchFaceFormat.stripElevationUnit(val);
+            if (trimmed.length() > 0) {
+                _elevDisplayRaw = trimmed;
+            }
+        } else if (val instanceof Number) {
+            _elevDisplayRaw = WatchFaceFormat.formatElevationFromNumeric(
+                val.toFloat(),
+                WatchFaceFormat.useStatuteElevation()
+            );
+        } else if (val instanceof Float) {
+            _elevDisplayRaw = WatchFaceFormat.formatElevationFromNumeric(
+                val,
+                WatchFaceFormat.useStatuteElevation()
+            );
+        } else if (val instanceof Double) {
+            _elevDisplayRaw = WatchFaceFormat.formatElevationFromNumeric(
+                val.toFloat(),
+                WatchFaceFormat.useStatuteElevation()
+            );
+        }
+    }
+
+    private function updateFallbackDistanceFromComplication(comp as Complications.Complication) as Void {
+        var val = comp.value;
+        if (val instanceof Number) {
+            _fallbackRunDistanceMeters = val.toFloat();
+        } else if (val instanceof Float) {
+            _fallbackRunDistanceMeters = val;
+        } else if (val instanceof Double) {
+            _fallbackRunDistanceMeters = val.toFloat();
+        }
+    }
+
+    private function updateSunTimeFromComplication(comp as Complications.Complication, isSunrise as Boolean) as Void {
+        var val = comp.value;
+        if (val instanceof Number) {
+            if (isSunrise) {
+                _sunriseSec = val;
+            } else {
+                _sunsetSec = val;
+            }
+        }
+    }
+
+    private function refreshWeeklyDistance(force as Boolean) as Void {
+        var clock = System.getClockTime();
+        if (!force && clock.min == _lastDistanceMinute) {
+            return;
+        }
+        _lastDistanceMinute = clock.min;
+        _weeklyDistanceMeters = WeeklyDistanceProvider.computeCurrentWeekDistanceMeters();
+    }
+
+    private function getBgColor() as Number {
+        if (_themeMode == WatchFaceFormat.THEME_PAPER) {
+            return Graphics.COLOR_LT_GRAY;
+        }
+        if (_themeMode == WatchFaceFormat.THEME_WHITE) {
+            return Graphics.COLOR_WHITE;
+        }
+        return Graphics.COLOR_BLACK;
+    }
+
+    private function getFgColor() as Number {
+        if (_themeMode == WatchFaceFormat.THEME_DARK) {
+            return Graphics.COLOR_WHITE;
+        }
+        return Graphics.COLOR_BLACK;
+    }
+
+    private function getMutedColor() as Number {
+        if (_themeMode == WatchFaceFormat.THEME_DARK) {
+            return Graphics.COLOR_DK_GRAY;
+        }
+        return Graphics.COLOR_DK_GRAY;
+    }
+
+    private function getSubtleInkColor() as Number {
+        if (_themeMode == WatchFaceFormat.THEME_DARK) {
+            return Graphics.COLOR_LT_GRAY;
+        }
+        return Graphics.COLOR_DK_GRAY;
+    }
+
+    public function onUpdate(dc as Dc) as Void {
+        var bg = getBgColor();
+        var fg = getFgColor();
+        dc.setColor(fg, bg);
+        dc.clear();
+
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        _screenHeight = h;
+
+        refreshWeeklyDistance(false);
+        if (_elevComplicationId == null) {
+            subscribeToComplications();
+        }
+
+        drawTopBatteryArc(dc, w, h, fg);
+        drawDateAndHeroTime(dc, w, h, fg);
+        drawLedgerRows(dc, w, h, fg);
+        drawHalftoneHorizon(dc, w, h, bg, fg);
+    }
+
+    private function drawTopBatteryArc(dc as Dc, w as Number, h as Number, fg as Number) as Void {
+        var cx = w / 2;
+        var cy = h / 2;
+        var r = (w * 0.452f).toNumber();
+        var pct = LiveStatsProvider.getBatteryPercent();
+        var segments = 5;
+        var filled = (pct + 10) / 20;
+        if (filled > segments) {
+            filled = segments;
+        }
+
+        // 5 segmented arcs spanning 132 deg (top-left) clockwise to 48 deg (top-right).
+        var penW = (w * 0.015f).toNumber();
+        if (penW < 3) {
+            penW = 3;
+        }
+        var startAngles = [132, 114, 96, 78, 60];
+        var span = 14;
+
+        for (var i = 0; i < segments; i += 1) {
+            var aStart = startAngles[i];
+            var aEnd = aStart - span;
+            if (i < filled) {
+                dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(penW);
+                dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aEnd);
+            } else {
+                // Hollow outline look for empty battery segment.
+                dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(1);
+                dc.drawArc(cx, cy, r + 1, Graphics.ARC_CLOCKWISE, aStart, aEnd);
+                dc.drawArc(cx, cy, r - 1, Graphics.ARC_CLOCKWISE, aStart, aEnd);
+            }
+        }
+        dc.setPenWidth(1);
+
+        // Tiny lightning bolt + battery percentage centered beneath the arc.
+        var font = _smallFont != null ? (_smallFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
+        var pctStr = pct.toString();
+        var textW = dc.getTextWidthInPixels(pctStr, font);
+        var boltW = (w * 0.032f).toNumber();
+        var gap = 4;
+        var totalW = boltW + gap + textW;
+        var bx = cx - totalW / 2;
+        var by = (h * 0.125f).toNumber();
+
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([
+            [bx + boltW / 2 + 1, by - 6],
+            [bx, by + 1],
+            [bx + boltW / 2, by + 1],
+            [bx + boltW / 2 - 2, by + 6],
+            [bx + boltW, by - 1],
+            [bx + boltW / 2, by - 1],
+        ]);
+        dc.drawText(
+            bx + boltW + gap,
+            by,
+            font,
+            pctStr,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+    }
+
+    private function drawDateAndHeroTime(dc as Dc, w as Number, h as Number, fg as Number) as Void {
+        var leftX = (w * 0.135f).toNumber();
+        var rightX = (w * 0.865f).toNumber();
+
+        var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
+        var smallFont = _smallFont != null ? (_smallFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
+        var timeFont = _timeFont != null ? (_timeFont as WatchUi.FontResource) : Graphics.FONT_NUMBER_HOT;
+
+        // Date: e.g. "MON. 07 DEC"
+        var nowInfo = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
+        var dow = nowInfo.day_of_week instanceof String
+            ? (nowInfo.day_of_week as String).toUpper()
+            : "";
+        var mon = nowInfo.month instanceof String
+            ? (nowInfo.month as String).toUpper()
+            : "";
+        var dateText = dow + ". " + nowInfo.day.format("%02d") + " " + mon;
+
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            leftX,
+            (h * 0.215f).toNumber(),
+            monoFont,
+            dateText,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+
+        // Chunky Swiss Grotesk hero time (left-aligned editorial anchor)
+        var clock = System.getClockTime();
+        var is24Hour = System.getDeviceSettings().is24Hour;
+        var timeStr = WatchFaceFormat.formatHour(clock.hour, is24Hour) + ":" +
+            WatchFaceFormat.formatMinute(clock.min);
+
+        var timeY = (h * 0.345f).toNumber();
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            leftX - 2,
+            timeY,
+            timeFont,
+            timeStr,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+
+        // Right-aligned micro alpine crest + AM/PM stamp balancing the chunky time
+        var stampY = (h * 0.388f).toNumber();
+        var crestBaseY = stampY - (h * 0.048f).toNumber();
+        var crestW = (w * 0.11f).toNumber();
+        var crestLeft = rightX - crestW;
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.fillPolygon([
+            [crestLeft, crestBaseY],
+            [crestLeft + (crestW * 0.36f).toNumber(), crestBaseY - (h * 0.036f).toNumber()],
+            [crestLeft + (crestW * 0.56f).toNumber(), crestBaseY - (h * 0.014f).toNumber()],
+            [crestLeft + (crestW * 0.78f).toNumber(), crestBaseY - (h * 0.048f).toNumber()],
+            [rightX, crestBaseY],
+        ]);
+
+        var meridiem = WatchFaceFormat.formatMeridiem(clock.hour, is24Hour);
+        dc.setColor(getSubtleInkColor(), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(
+            rightX,
+            stampY,
+            smallFont,
+            meridiem,
+            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+    }
+
+    private function drawLedgerRows(dc as Dc, w as Number, h as Number, fg as Number) as Void {
+        var leftX = (w * 0.135f).toNumber();
+        var rightX = (w * 0.865f).toNumber();
+        var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
+
+        var statuteElev = WatchFaceFormat.useStatuteElevation();
+        var statuteDist = WatchFaceFormat.useStatuteDistance();
+
+        var elevValue = WatchFaceFormat.formatElevationLedgerValue(_elevDisplayRaw, statuteElev);
+        var distMeters = _weeklyDistanceMeters > 0.0f
+            ? _weeklyDistanceMeters
+            : _fallbackRunDistanceMeters;
+        var distValue = WatchFaceFormat.formatDistanceWithUnit(distMeters, statuteDist);
+
+        var hr = LiveStatsProvider.getCurrentHeartRate();
+        var hrValue = hr != null
+            ? (hr.toString() + WatchFaceFormat.UNIT_BPM)
+            : WatchFaceFormat.PLACEHOLDER_VALUE;
+
+        var rowStart = (h * 0.505f).toNumber();
+        var rowStep = (h * 0.082f).toNumber();
+
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        drawLedgerRow(dc, monoFont, leftX, rightX, rowStart, ROW_LABEL_ELEV, elevValue);
+        drawLedgerRow(dc, monoFont, leftX, rightX, rowStart + rowStep, ROW_LABEL_DIST, distValue);
+        drawLedgerRow(dc, monoFont, leftX, rightX, rowStart + rowStep * 2, ROW_LABEL_HR, hrValue);
+    }
+
+    private function drawLedgerRow(
+        dc as Dc,
+        font as WatchUi.FontResource or Graphics.FontDefinition,
+        leftX as Number,
+        rightX as Number,
+        y as Number,
+        label as String,
+        value as String
+    ) as Void {
+        dc.drawText(leftX, y, font, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(rightX, y, font, value, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function drawHalftoneHorizon(
+        dc as Dc,
+        w as Number,
+        h as Number,
+        bg as Number,
+        fg as Number
+    ) as Void {
+        var cx = w / 2;
+        var cy = h / 2;
+        var radius = (w < h ? w : h) / 2 - 4;
+        var r2 = radius * radius;
+
+        var bandTop = (h * 0.742f).toNumber();
+        var dotStep = w >= 380 ? 6 : 4;
+        var dotSize = w >= 380 ? 2 : 1;
+
+        // Crisp 1-bit editorial dot-matrix halftone field in the lower horizon band.
+        dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
+        var y = bandTop;
+        while (y < h - 4) {
+            var dy = y - cy;
+            var dy2 = dy * dy;
+            if (dy2 < r2) {
+                var halfChord = Math.sqrt((r2 - dy2).toFloat()).toNumber();
+                var xStart = cx - halfChord;
+                xStart = xStart - (xStart % dotStep);
+                var xEnd = cx + halfChord;
+                var x = xStart;
+                while (x <= xEnd) {
+                    var dx = x - cx;
+                    if (dx * dx + dy2 <= r2) {
+                        dc.fillRectangle(x, y, dotSize, dotSize);
+                    }
+                    x += dotStep;
+                }
+            }
+            y += dotStep;
+        }
+
+        // Next Sunrise / Sunset readout nestled cleanly in a cut-out pill at top of halftone band.
+        var clock = System.getClockTime();
+        var nowSec = clock.hour * 3600 + clock.min * 60 + clock.sec;
+        var is24Hour = System.getDeviceSettings().is24Hour;
+        var nextSun = WatchFaceFormat.resolveNextSunEvent(nowSec, _sunriseSec, _sunsetSec);
+        var nextSunText = nextSun.eventSec != null
+            ? WatchFaceFormat.formatSecondsOfDayTime(nextSun.eventSec as Number, is24Hour)
+            : WatchFaceFormat.PLACEHOLDER_VALUE;
+
+        var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
+        var sunTextW = dc.getTextWidthInPixels(nextSunText, monoFont);
+        var iconW = (w * 0.068f).toNumber();
+        var gap = 6;
+        var sunY = (h * 0.788f).toNumber();
+
+        // Crisp sun-over-horizon glyph with clear directional arrow (up = sunrise, down = sunset)
+        // rendered directly over the continuous halftone dot matrix.
+        var iconCx = cx - (iconW + gap + sunTextW) / 2 + iconW / 2;
+        var horizonY = sunY + 5;
+        var sunR = (iconW * 0.28f).toNumber();
+        if (sunR < 4) {
+            sunR = 4;
+        }
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(1);
+        dc.drawLine(iconCx - iconW / 2, horizonY, iconCx + iconW / 2, horizonY);
+        dc.drawArc(iconCx, horizonY, sunR, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
+
+        var arrowBaseY = horizonY - sunR - 2;
+        var arrowTopY = arrowBaseY - 5;
+        if (nextSun.eventType == WatchFaceFormat.SUN_EVENT_SUNSET) {
+            // Downward arrow above sun dome for sunset
+            dc.drawLine(iconCx, arrowTopY, iconCx, arrowBaseY);
+            dc.drawLine(iconCx - 3, arrowBaseY - 3, iconCx, arrowBaseY);
+            dc.drawLine(iconCx + 3, arrowBaseY - 3, iconCx, arrowBaseY);
+        } else {
+            // Upward arrow above sun dome for sunrise
+            dc.drawLine(iconCx, arrowTopY, iconCx, arrowBaseY);
+            dc.drawLine(iconCx - 3, arrowTopY + 3, iconCx, arrowTopY);
+            dc.drawLine(iconCx + 3, arrowTopY + 3, iconCx, arrowTopY);
+        }
+
+        dc.drawText(
+            iconCx + iconW / 2 + gap,
+            sunY,
+            monoFont,
+            nextSunText,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+
+        // Smooth alpine/solar horizon curve gliding across the halftone field.
+        var curveLeft = (w * 0.21f).toNumber();
+        var curveRight = (w * 0.79f).toNumber();
+        var curveSpan = curveRight - curveLeft;
+        var curveBaseY = (h * 0.918f).toNumber();
+        var curveAmp = (h * 0.082f).toNumber();
+
+        var steps = 28;
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        var prevX = curveLeft;
+        var prevY = curveBaseY;
+        for (var s = 1; s <= steps; s += 1) {
+            var t = s.toFloat() / steps.toFloat();
+            var px = curveLeft + (t * curveSpan.toFloat()).toNumber();
+            var py = curveBaseY - (Math.sin(t * Math.PI) * curveAmp.toFloat()).toNumber();
+            dc.drawLine(prevX, prevY, px, py);
+            prevX = px;
+            prevY = py;
+        }
+        dc.setPenWidth(1);
+
+        // Dynamic crisp ring marker (concentric filled circles avoid MIP arc-pixel gaps).
+        var prog = WatchFaceFormat.computeSunArcProgress(nowSec, _sunriseSec, _sunsetSec);
+        var markX = curveLeft + (prog * curveSpan.toFloat()).toNumber();
+        var markY = curveBaseY - (Math.sin(prog * Math.PI) * curveAmp.toFloat()).toNumber();
+        var outerR = w >= 380 ? 7 : 5;
+        var innerR = w >= 380 ? 4 : 3;
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(markX, markY, outerR);
+        dc.setColor(bg, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(markX, markY, innerR);
+    }
+}
+
+class AlpineElevationFaceDelegate extends WatchUi.WatchFaceDelegate {
+    private var _view as AlpineElevationFaceView;
+
+    public function initialize(view as AlpineElevationFaceView) {
+        WatchFaceDelegate.initialize();
+        _view = view;
+    }
+
+    public function onPress(clickEvent as WatchUi.ClickEvent) as Boolean {
+        if (!(Toybox has :Complications)) {
+            return false;
+        }
+        var coords = clickEvent.getCoordinates();
+        var compId = _view.getElevationComplicationId();
+        if (compId != null && _view.isElevationPressTarget(coords[1])) {
+            try {
+                Complications.exitTo(compId);
+                return true;
+            } catch (ex) {
+                return false;
+            }
+        }
+        return false;
+    }
+}
