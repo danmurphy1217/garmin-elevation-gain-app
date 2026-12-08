@@ -29,6 +29,12 @@ module WatchFaceFormat {
         SUN_EVENT_SUNSET = 2,
     }
 
+    enum SunDisplayMode {
+        SUN_MODE_AUTO = 0,
+        SUN_MODE_SUNRISE = 1,
+        SUN_MODE_SUNSET = 2,
+    }
+
     class NextSunEvent {
         public var eventType as SunEventType;
         public var eventSec as Number?;
@@ -164,6 +170,28 @@ module WatchFaceFormat {
             return new NextSunEvent(SUN_EVENT_SUNSET, sunsetSec);
         }
         return new NextSunEvent(SUN_EVENT_NONE, null);
+    }
+
+    function resolveSunEventForMode(
+        mode as SunDisplayMode,
+        nowSec as Number,
+        sunriseSec as Number?,
+        sunsetSec as Number?
+    ) as NextSunEvent {
+        if (mode == SUN_MODE_SUNRISE && sunriseSec != null) {
+            return new NextSunEvent(SUN_EVENT_SUNRISE, sunriseSec);
+        }
+        if (mode == SUN_MODE_SUNSET && sunsetSec != null) {
+            return new NextSunEvent(SUN_EVENT_SUNSET, sunsetSec);
+        }
+        return resolveNextSunEvent(nowSec, sunriseSec, sunsetSec);
+    }
+
+    function flippedSunMode(currentEventType as SunEventType) as SunDisplayMode {
+        if (currentEventType == SUN_EVENT_SUNSET) {
+            return SUN_MODE_SUNRISE;
+        }
+        return SUN_MODE_SUNSET;
     }
 
     // Returns 0.0..1.0 solar progression across the bottom horizon curve.

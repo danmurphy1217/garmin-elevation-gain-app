@@ -60,6 +60,19 @@ module AlpineFaceTests {
         Test.assertEqual(missing.eventType, WatchFaceFormat.SUN_EVENT_NONE);
         Test.assert(missing.eventSec == null);
 
+        // Touch-and-hold flip between Sunrise and Sunset
+        var flippedFromSunrise = WatchFaceFormat.flippedSunMode(WatchFaceFormat.SUN_EVENT_SUNRISE);
+        Test.assertEqual(flippedFromSunrise, WatchFaceFormat.SUN_MODE_SUNSET);
+        var forcedSunset = WatchFaceFormat.resolveSunEventForMode(flippedFromSunrise, 5 * 3600, sunrise, sunset);
+        Test.assertEqual(forcedSunset.eventType, WatchFaceFormat.SUN_EVENT_SUNSET);
+        Test.assertEqual(forcedSunset.eventSec as Number, sunset);
+
+        var flippedFromSunset = WatchFaceFormat.flippedSunMode(WatchFaceFormat.SUN_EVENT_SUNSET);
+        Test.assertEqual(flippedFromSunset, WatchFaceFormat.SUN_MODE_SUNRISE);
+        var forcedSunrise = WatchFaceFormat.resolveSunEventForMode(flippedFromSunset, 12 * 3600, sunrise, sunset);
+        Test.assertEqual(forcedSunrise.eventType, WatchFaceFormat.SUN_EVENT_SUNRISE);
+        Test.assertEqual(forcedSunrise.eventSec as Number, sunrise);
+
         var midday = WatchFaceFormat.computeSunArcProgress(12 * 3600, 6 * 3600, 18 * 3600);
         Test.assert(midday > 0.49f && midday < 0.51f);
         var beforeDawn = WatchFaceFormat.computeSunArcProgress(4 * 3600, 6 * 3600, 18 * 3600);

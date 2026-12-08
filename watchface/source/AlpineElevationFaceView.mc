@@ -34,6 +34,8 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     private var _sunsetId as Complications.Id? = null;
     private var _sunriseSec as Number? = null;
     private var _sunsetSec as Number? = null;
+    private var _sunDisplayMode as WatchFaceFormat.SunDisplayMode = WatchFaceFormat.SUN_MODE_AUTO;
+    private var _lastDisplayedSunType as WatchFaceFormat.SunEventType = WatchFaceFormat.SUN_EVENT_NONE;
 
     private var _lastDistanceMinute as Number = -1;
     private var _screenHeight as Number = 280;
@@ -107,6 +109,15 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
 
     public function isElevationPressTarget(y as Number) as Boolean {
         return y >= (_screenHeight * 0.45f).toNumber() && y <= (_screenHeight * 0.56f).toNumber();
+    }
+
+    public function isSunPressTarget(y as Number) as Boolean {
+        return y >= (_screenHeight * 0.72f).toNumber();
+    }
+
+    public function toggleSunDisplay() as Void {
+        _sunDisplayMode = WatchFaceFormat.flippedSunMode(_lastDisplayedSunType);
+        WatchUi.requestUpdate();
     }
 
     private function subscribeToComplications() as Void {
@@ -296,11 +307,10 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
                 dc.setPenWidth(penW);
                 dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aEnd);
             } else {
-                // Hollow outline look for empty battery segment.
+                // Clean hairline arc for empty battery segment (no jagged double-lines).
                 dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(1);
-                dc.drawArc(cx, cy, r + 1, Graphics.ARC_CLOCKWISE, aStart, aEnd);
-                dc.drawArc(cx, cy, r - 1, Graphics.ARC_CLOCKWISE, aStart, aEnd);
+                dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aEnd);
             }
         }
         dc.setPenWidth(1);
@@ -342,8 +352,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     }
 
     private function drawDateAndHeroTime(dc as Dc, w as Number, h as Number, fg as Number) as Void {
-        var leftX = (w * 0.135f).toNumber();
-        var rightX = (w * 0.865f).toNumber();
+        var leftX = (w * 0.145f).toNumber();
 
         var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
         var smallFont = _smallFont != null ? (_smallFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
@@ -362,7 +371,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             leftX,
-            (h * 0.215f).toNumber(),
+            (h * 0.228f).toNumber(),
             monoFont,
             dateText,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
@@ -374,32 +383,35 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var timeStr = WatchFaceFormat.formatHour(clock.hour, is24Hour) + ":" +
             WatchFaceFormat.formatMinute(clock.min);
 
-        var timeY = (h * 0.345f).toNumber();
+        var timeY = (h * 0.352f).toNumber();
+        var timeX = leftX - 2;
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
-            leftX - 2,
+            timeX,
             timeY,
             timeFont,
             timeStr,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
 
-        // Right-aligned AM/PM (or 24H) stamp resting cleanly on the time baseline.
-        var stampY = (h * 0.388f).toNumber();
+        // Tuck AM/PM (or 24H) tightly beside the time on its baseline.
+        var timeW = dc.getTextWidthInPixels(timeStr, timeFont);
+        var stampGap = (w * 0.025f).toNumber();
+        var stampY = (h * 0.392f).toNumber();
         var meridiem = WatchFaceFormat.formatMeridiem(clock.hour, is24Hour);
         dc.setColor(getSubtleInkColor(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(
-            rightX,
+            timeX + timeW + stampGap,
             stampY,
             smallFont,
             meridiem,
-            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
     }
 
     private function drawLedgerRows(dc as Dc, w as Number, h as Number, fg as Number) as Void {
-        var leftX = (w * 0.135f).toNumber();
-        var rightX = (w * 0.865f).toNumber();
+        var leftX = (w * 0.145f).toNumber();
+        var rightX = (w * 0.855f).toNumber();
         var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
 
         var statuteElev = WatchFaceFormat.useStatuteElevation();
@@ -477,11 +489,12 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             y += dotStep;
         }
 
-        // Next Sunrise / Sunset readout nestled cleanly in a cut-out pill at top of halftone band.
+        // Next Sunrise / Sunset readout (or user-flipped Sunrise <-> Sunset via touch-and-hold).
         var clock = System.getClockTime();
         var nowSec = clock.hour * 3600 + clock.min * 60 + clock.sec;
         var is24Hour = System.getDeviceSettings().is24Hour;
-        var nextSun = WatchFaceFormat.resolveNextSunEvent(nowSec, _sunriseSec, _sunsetSec);
+        var nextSun = WatchFaceFormat.resolveSunEventForMode(_sunDisplayMode, nowSec, _sunriseSec, _sunsetSec);
+        _lastDisplayedSunType = nextSun.eventType;
         var nextSunText = nextSun.eventSec != null
             ? WatchFaceFormat.formatSecondsOfDayTime(nextSun.eventSec as Number, is24Hour)
             : WatchFaceFormat.PLACEHOLDER_VALUE;
@@ -586,12 +599,17 @@ class AlpineElevationFaceDelegate extends WatchUi.WatchFaceDelegate {
     }
 
     public function onPress(clickEvent as WatchUi.ClickEvent) as Boolean {
+        var coords = clickEvent.getCoordinates();
+        var tapY = coords[1];
+        if (_view.isSunPressTarget(tapY)) {
+            _view.toggleSunDisplay();
+            return true;
+        }
         if (!(Toybox has :Complications)) {
             return false;
         }
-        var coords = clickEvent.getCoordinates();
         var compId = _view.getElevationComplicationId();
-        if (compId != null && _view.isElevationPressTarget(coords[1])) {
+        if (compId != null && _view.isElevationPressTarget(tapY)) {
             try {
                 Complications.exitTo(compId);
                 return true;
