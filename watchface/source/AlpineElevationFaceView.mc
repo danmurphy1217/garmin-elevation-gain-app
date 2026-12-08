@@ -384,20 +384,8 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
 
-        // Right-aligned micro alpine crest + AM/PM stamp balancing the chunky time
+        // Right-aligned AM/PM (or 24H) stamp resting cleanly on the time baseline.
         var stampY = (h * 0.388f).toNumber();
-        var crestBaseY = stampY - (h * 0.048f).toNumber();
-        var crestW = (w * 0.11f).toNumber();
-        var crestLeft = rightX - crestW;
-        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        dc.fillPolygon([
-            [crestLeft, crestBaseY],
-            [crestLeft + (crestW * 0.36f).toNumber(), crestBaseY - (h * 0.036f).toNumber()],
-            [crestLeft + (crestW * 0.56f).toNumber(), crestBaseY - (h * 0.014f).toNumber()],
-            [crestLeft + (crestW * 0.78f).toNumber(), crestBaseY - (h * 0.048f).toNumber()],
-            [rightX, crestBaseY],
-        ]);
-
         var meridiem = WatchFaceFormat.formatMeridiem(clock.hour, is24Hour);
         dc.setColor(getSubtleInkColor(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(
