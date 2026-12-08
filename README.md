@@ -38,7 +38,7 @@ Three clean, decoupled components — `$0/mo` to self-host and multi-device acro
    cd garmin-elevation-gain-app
    uv run scripts/setup_worker.py
    ```
-   This automatically handles Cloudflare login, creates/reuses your `VERT_KV` namespace in gitignored `worker/wrangler.local.jsonc`, generates & uploads `API_TOKEN` + `TOKEN_ENCRYPTION_KEY`, deploys the Worker, seeds encrypted Garmin tokens, verifies live sync, and prints your Worker URL. (Manual steps are also documented in [`worker/README.md`](worker/README.md).)
+   This automatically opens Cloudflare login (no existing account required — click **Sign up** for a free `$0/mo` account with no credit card), creates/reuses your `VERT_KV` namespace in gitignored `worker/wrangler.local.jsonc`, deploys the Worker (prompting first-time accounts to pick a free `*.workers.dev` subdomain), generates & uploads `API_TOKEN` + `TOKEN_ENCRYPTION_KEY`, seeds encrypted Garmin tokens, verifies live sync, and prints your Worker URL. (Manual steps are also documented in [`worker/README.md`](worker/README.md).)
 2. **Install the Weekly Elevation Watch App:** Follow [`watch/README.md`](watch/README.md) to install from the Connect IQ Store (once approved) or upload `watch/bin/WeeklyVert.iq` as a private Beta, then paste your Worker API URL and `API_TOKEN` into **Connect IQ Mobile → Weekly Elevation → Settings**. (For USB sideloading, pass `--write-watch-local-props` to `setup_worker.py`.)
 3. **(Optional) Install the Alpine Elevation Watch Face:** Follow [`watchface/README.md`](watchface/README.md) to build `watchface/bin/AlpineElevation.iq` (for live theme switching) or sideload `watchface/bin/AlpineElevation-<device>.prg`.
 

@@ -6,10 +6,14 @@
 # ///
 """Idempotent one-command setup for the Cloudflare Worker + KV sync bridge.
 
-Safe to re-run at any time:
+Safe to re-run at any time (and works for brand-new Cloudflare accounts):
+- Uses `npx --yes wrangler` so first-time users never hang on interactive npx install prompts.
 - Reuses existing Wrangler login, existing VERT_KV namespace, existing
   worker/wrangler.local.jsonc, and existing secrets in ~/.garmin/weekly_vert_secrets.json.
 - Never modifies tracked worker/wrangler.jsonc (writes gitignored worker/wrangler.local.jsonc).
+- Deploys the Worker with a native TTY + WRANGLER_OUTPUT_FILE_PATH before uploading secrets so
+  first-time Cloudflare accounts can interactively register a free workers.dev subdomain and
+  never hit "Worker not found" on `wrangler secret put`.
 - Skips Garmin re-login if garmin_tokens:v1 is already present in remote KV unless --relogin-garmin is passed.
 """
 
@@ -24,12 +28,16 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
+import urllib.error
 import urllib.request
 from enum import StrEnum
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 DEFAULT_SECRETS_PATH = Path.home() / ".garmin" / "weekly_vert_secrets.json"
 LOCAL_WRANGLER_CONFIG = "wrangler.local.jsonc"
@@ -40,11 +48,19 @@ DEFAULT_TIMEZONE = "America/New_York"
 WORKER_NAME = "garmin-elevation-worker"
 COMPATIBILITY_DATE = "2026-12-01"
 CRON_SCHEDULE = "*/20 * * * *"
+WRANGLER_CMD_PREFIX = ["npx", "--yes", "wrangler"]
+WRANGLER_OUTPUT_FILE_ENV = "WRANGLER_OUTPUT_FILE_PATH"
+SYNC_RETRY_ATTEMPTS = 3
+SYNC_RETRY_DELAY_SEC = 2.0
 
 
 class WorkerSecretName(StrEnum):
     API_TOKEN = "API_TOKEN"
     TOKEN_ENCRYPTION_KEY = "TOKEN_ENCRYPTION_KEY"
+
+
+class WranglerOutputType(StrEnum):
+    DEPLOY = "deploy"
 
 
 class LocalSecrets(BaseModel):
@@ -56,6 +72,11 @@ class LocalSecrets(BaseModel):
 class KvNamespaceEntry(BaseModel):
     id: str = Field(min_length=1)
     title: str = Field(min_length=1)
+
+
+class WranglerDeployEvent(BaseModel):
+    type: str
+    targets: list[str] = Field(default_factory=list)
 
 
 def detect_local_timezone() -> str:
@@ -82,19 +103,9 @@ def detect_local_timezone() -> str:
     return DEFAULT_TIMEZONE
 
 
-def parse_kv_namespace_id_from_create_output(output: str) -> str | None:
-    match = re.search(r'"id"\s*:\s*"([a-f0-9]{16,64})"', output, re.IGNORECASE)
-    if match:
-        return match.group(1)
-    match_alt = re.search(r"id\s*=\s*\"([a-f0-9]{16,64})\"", output, re.IGNORECASE)
-    if match_alt:
-        return match_alt.group(1)
-    return None
-
-
 def find_existing_vert_kv_id(raw_json: str) -> str | None:
     try:
-        parsed = json.loads(raw_json)
+        parsed = json.loads(raw_json.strip())
     except json.JSONDecodeError:
         return None
     if not isinstance(parsed, list):
@@ -102,16 +113,39 @@ def find_existing_vert_kv_id(raw_json: str) -> str | None:
     for item in parsed:
         try:
             entry = KvNamespaceEntry.model_validate(item)
-        except Exception:
+        except ValidationError:
             continue
-        if entry.title == KV_BINDING or entry.title.endswith(f"-{KV_BINDING}") or entry.title.endswith(f"_{KV_BINDING}"):
+        if (
+            entry.title == KV_BINDING
+            or entry.title.endswith(f"-{KV_BINDING}")
+            or entry.title.endswith(f"_{KV_BINDING}")
+        ):
             return entry.id
     return None
 
 
-def parse_deployed_worker_url(output: str) -> str | None:
-    match = re.search(r"https://[a-z0-9.-]+\.workers\.dev", output, re.IGNORECASE)
-    return match.group(0) if match else None
+def parse_deployed_worker_url_from_output_file(ndjson_text: str) -> str | None:
+    """Parse the deployed workers.dev URL from Wrangler's WRANGLER_OUTPUT_FILE_PATH NDJSON."""
+    url: str | None = None
+    for raw_line in ndjson_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            event = WranglerDeployEvent.model_validate_json(line)
+        except ValidationError:
+            continue
+        if event.type != WranglerOutputType.DEPLOY.value:
+            continue
+        for target in event.targets:
+            candidate = target.strip().rstrip("/")
+            if not candidate:
+                continue
+            if candidate.lower().endswith(".workers.dev"):
+                if not candidate.lower().startswith("https://"):
+                    candidate = f"https://{candidate}"
+                url = candidate
+    return url
 
 
 def build_local_wrangler_config(kv_namespace_id: str, timezone: str) -> str:
@@ -194,16 +228,33 @@ def ensure_npm_dependencies(worker_dir: Path) -> None:
 
 def ensure_wrangler_login(worker_dir: Path) -> None:
     check = subprocess.run(
-        ["npx", "wrangler", "whoami"],
+        [*WRANGLER_CMD_PREFIX, "whoami"],
         cwd=worker_dir,
+        check=False,
         capture_output=True,
         text=True,
     )
     if check.returncode == 0 and "not authenticated" not in (check.stdout + check.stderr).lower():
         print("[2/7] Already authenticated with Cloudflare Wrangler.")
         return
-    print("[2/7] Opening browser for Cloudflare Wrangler login...")
-    subprocess.run(["npx", "wrangler", "login"], cwd=worker_dir, check=True)
+    print(
+        "[2/7] Opening browser for Cloudflare login "
+        "(click 'Sign up' if you need a free $0/mo account — no credit card required)..."
+    )
+    subprocess.run([*WRANGLER_CMD_PREFIX, "login"], cwd=worker_dir, check=True)
+
+
+def list_remote_vert_kv_id(worker_dir: Path) -> str | None:
+    listed = subprocess.run(
+        [*WRANGLER_CMD_PREFIX, "kv", "namespace", "list"],
+        cwd=worker_dir,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if listed.returncode != 0:
+        return None
+    return find_existing_vert_kv_id(listed.stdout)
 
 
 def ensure_local_wrangler_config(worker_dir: Path, timezone_arg: str | None, non_interactive: bool) -> Path:
@@ -227,44 +278,70 @@ def ensure_local_wrangler_config(worker_dir: Path, timezone_arg: str | None, non
     if kv_id is not None:
         print(f"[3/7] Reusing existing KV namespace ID from {LOCAL_WRANGLER_CONFIG}.")
     else:
-        listed = subprocess.run(
-            ["npx", "wrangler", "kv", "namespace", "list"],
-            cwd=worker_dir,
-            capture_output=True,
-            text=True,
-        )
-        if listed.returncode == 0:
-            kv_id = find_existing_vert_kv_id(listed.stdout)
+        kv_id = list_remote_vert_kv_id(worker_dir)
         if kv_id is not None:
             print(f"[3/7] Reusing existing Cloudflare KV namespace '{KV_BINDING}'.")
         else:
             print(f"[3/7] Creating Cloudflare KV namespace '{KV_BINDING}'...")
-            created = subprocess.run(
-                ["npx", "wrangler", "kv", "namespace", "create", KV_BINDING],
+            # Run with native TTY and --update-config false so interactive account selection
+            # works cleanly while tracked worker/wrangler.jsonc is never modified.
+            subprocess.run(
+                [*WRANGLER_CMD_PREFIX, "kv", "namespace", "create", KV_BINDING, "--update-config", "false"],
                 cwd=worker_dir,
-                capture_output=True,
-                text=True,
                 check=True,
             )
-            kv_id = parse_kv_namespace_id_from_create_output(created.stdout + "\n" + created.stderr)
+            kv_id = list_remote_vert_kv_id(worker_dir)
             if kv_id is None:
                 raise RuntimeError(
-                    f"Could not parse KV namespace ID from wrangler output:\n{created.stdout}\n{created.stderr}"
+                    f"Created KV namespace '{KV_BINDING}', but could not locate it via `wrangler kv namespace list`."
                 )
 
     local_cfg.write_text(build_local_wrangler_config(kv_id, timezone), encoding="utf-8")
     return local_cfg
 
 
+def deploy_worker(worker_dir: Path) -> str:
+    print(
+        "[4/7] Deploying Cloudflare Worker "
+        "(first-time accounts will be prompted to pick a free workers.dev subdomain)..."
+    )
+    fd, output_file = tempfile.mkstemp(prefix="wrangler_deploy_", suffix=".ndjson")
+    os.close(fd)
+    output_path = Path(output_file)
+    try:
+        env = dict(os.environ)
+        env[WRANGLER_OUTPUT_FILE_ENV] = str(output_path)
+        # Keep stdin/stdout/stderr attached directly to the user's terminal (real TTY)
+        # so Wrangler's interactive workers.dev subdomain registration prompt works natively.
+        subprocess.run(
+            [*WRANGLER_CMD_PREFIX, "deploy", "--config", LOCAL_WRANGLER_CONFIG],
+            cwd=worker_dir,
+            env=env,
+            check=True,
+        )
+        ndjson_text = output_path.read_text(encoding="utf-8")
+    finally:
+        output_path.unlink(missing_ok=True)
+
+    url = parse_deployed_worker_url_from_output_file(ndjson_text)
+    if url is None:
+        raise RuntimeError(
+            "Worker deployed, but could not detect a workers.dev URL from Wrangler output. "
+            "Confirm your Cloudflare account has a workers.dev subdomain registered and re-run."
+        )
+    print(f"      Deployed: {url}")
+    return url
+
+
 def upload_worker_secrets(worker_dir: Path, model: LocalSecrets) -> None:
-    print("[4/7] Syncing API_TOKEN and TOKEN_ENCRYPTION_KEY secrets to Cloudflare...")
+    print("[5/7] Syncing API_TOKEN and TOKEN_ENCRYPTION_KEY secrets to Cloudflare...")
     secret_pairs: list[tuple[WorkerSecretName, str]] = [
         (WorkerSecretName.API_TOKEN, model.api_token),
         (WorkerSecretName.TOKEN_ENCRYPTION_KEY, model.token_encryption_key),
     ]
     for name, value in secret_pairs:
         subprocess.run(
-            ["npx", "wrangler", "secret", "put", name.value, "--config", LOCAL_WRANGLER_CONFIG],
+            [*WRANGLER_CMD_PREFIX, "secret", "put", name.value, "--config", LOCAL_WRANGLER_CONFIG],
             cwd=worker_dir,
             input=value + "\n",
             text=True,
@@ -273,27 +350,10 @@ def upload_worker_secrets(worker_dir: Path, model: LocalSecrets) -> None:
         )
 
 
-def deploy_worker(worker_dir: Path) -> str:
-    print("[5/7] Deploying Cloudflare Worker...")
-    proc = subprocess.run(
-        ["npx", "wrangler", "deploy", "--config", LOCAL_WRANGLER_CONFIG],
-        cwd=worker_dir,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    url = parse_deployed_worker_url(proc.stdout + "\n" + proc.stderr)
-    if url is None:
-        raise RuntimeError(f"Worker deployed, but could not detect workers.dev URL:\n{proc.stdout}")
-    print(f"      Deployed: {url}")
-    return url
-
-
 def remote_kv_has_garmin_tokens(worker_dir: Path) -> bool:
     proc = subprocess.run(
         [
-            "npx",
-            "wrangler",
+            *WRANGLER_CMD_PREFIX,
             "kv",
             "key",
             "get",
@@ -305,6 +365,7 @@ def remote_kv_has_garmin_tokens(worker_dir: Path) -> bool:
             LOCAL_WRANGLER_CONFIG,
         ],
         cwd=worker_dir,
+        check=False,
         capture_output=True,
         text=True,
     )
@@ -338,6 +399,31 @@ def ensure_garmin_tokens_seeded(
     subprocess.run(cmd, cwd=repo_root, env=env, check=True)
 
 
+def _request_json_with_retry(
+    request: urllib.request.Request,
+    timeout: float,
+    attempts: int = SYNC_RETRY_ATTEMPTS,
+    delay_sec: float = SYNC_RETRY_DELAY_SEC,
+) -> tuple[int, dict[str, object]]:
+    last_exc: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+                return resp.status, body
+        except urllib.error.HTTPError as exc:
+            # Never retry authentication/client errors (except 404 during brand-new subdomain propagation).
+            if exc.code not in (404, 429) and exc.code < 500:
+                raise
+            last_exc = exc
+        except urllib.error.URLError as exc:
+            last_exc = exc
+        if attempt < attempts:
+            time.sleep(delay_sec)
+    assert last_exc is not None
+    raise last_exc
+
+
 def verify_live_sync(worker_url: str, api_token: str) -> None:
     print("[7/7] Triggering sync and verifying GET /v1/weekly-vert...")
     headers = {
@@ -346,31 +432,32 @@ def verify_live_sync(worker_url: str, api_token: str) -> None:
         "User-Agent": "GarminElevationSetup/1.0",
     }
     sync_req = urllib.request.Request(f"{worker_url}/v1/sync", method="POST", headers=headers)
-    with urllib.request.urlopen(sync_req, timeout=30) as sync_resp:
-        sync_body = json.loads(sync_resp.read().decode("utf-8"))
-        print(
-            f"      POST /v1/sync -> {sync_resp.status} "
-            f"(fetched={sync_body.get('activities_fetched')}, patched={sync_body.get('patched_count')})"
-        )
+    sync_status, sync_body = _request_json_with_retry(sync_req, timeout=30)
+    print(
+        f"      POST /v1/sync -> {sync_status} "
+        f"(fetched={sync_body.get('activities_fetched')}, patched={sync_body.get('patched_count')})"
+    )
 
     vert_req = urllib.request.Request(f"{worker_url}/v1/weekly-vert", method="GET", headers=headers)
-    with urllib.request.urlopen(vert_req, timeout=15) as vert_resp:
-        vert_body = json.loads(vert_resp.read().decode("utf-8"))
-        cw = vert_body.get("current_week", {})
-        print(
-            f"      GET /v1/weekly-vert -> {vert_resp.status} "
-            f"(week={cw.get('start_date')}..{cw.get('end_date')}, total_m={cw.get('total_m')})"
-        )
+    vert_status, vert_body = _request_json_with_retry(vert_req, timeout=15)
+    cw_raw = vert_body.get("current_week")
+    cw = cw_raw if isinstance(cw_raw, dict) else {}
+    print(
+        f"      GET /v1/weekly-vert -> {vert_status} "
+        f"(week={cw.get('start_date')}..{cw.get('end_date')}, total_m={cw.get('total_m')})"
+    )
 
 
 def write_local_watch_properties(repo_root: Path, worker_url: str, api_token: str) -> None:
     props_path = repo_root / "watch" / "resources-local" / "settings" / "properties.xml"
     jungle_path = repo_root / "watch" / "local.jungle"
     props_path.parent.mkdir(parents=True, exist_ok=True)
+    safe_url = xml_escape(f"{worker_url}/v1/weekly-vert")
+    safe_token = xml_escape(api_token)
     xml = (
         "<properties>\n"
-        f'    <property id="api_url" type="string">{worker_url}/v1/weekly-vert</property>\n'
-        f'    <property id="api_token" type="string">{api_token}</property>\n'
+        f'    <property id="api_url" type="string">{safe_url}</property>\n'
+        f'    <property id="api_token" type="string">{safe_token}</property>\n'
         "</properties>\n"
     )
     fd = os.open(props_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -416,8 +503,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> int:
-    args = build_parser().parse_args()
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     repo_root = Path(__file__).resolve().parent.parent
     worker_dir = repo_root / "worker"
     secrets_path = Path(args.secrets_file).expanduser()
@@ -430,9 +517,11 @@ def main() -> int:
     ensure_wrangler_login(worker_dir)
     ensure_local_wrangler_config(worker_dir, args.timezone, args.non_interactive)
 
+    # Deploy first so first-time Cloudflare accounts create the Worker + workers.dev subdomain
+    # before attaching secrets via `wrangler secret put`.
+    worker_url = deploy_worker(worker_dir)
     local_secrets = load_or_create_secrets(secrets_path, rotate_api_token=args.rotate_api_token)
     upload_worker_secrets(worker_dir, local_secrets)
-    worker_url = deploy_worker(worker_dir)
     local_secrets.worker_url = worker_url
     save_secrets(secrets_path, local_secrets)
 
@@ -446,7 +535,10 @@ def main() -> int:
     print("\nSetup complete! Paste these into Connect IQ Mobile -> Weekly Elevation -> Settings:")
     print(f"  Worker API URL:   {worker_url}/v1/weekly-vert")
     print(f"  API Bearer Token: saved locally at {secrets_path} (key: 'api_token')")
-    print("  Tip (macOS):      python3 -c \"import json,subprocess; subprocess.run(['pbcopy'], input=json.load(open('" + str(secrets_path) + "'))['api_token'].encode())\"")
+    print(
+        '  Tip (macOS):      python3 -c "import json,subprocess; '
+        f"subprocess.run(['pbcopy'], input=json.load(open('{secrets_path}'))['api_token'].encode())\""
+    )
     return 0
 
 
