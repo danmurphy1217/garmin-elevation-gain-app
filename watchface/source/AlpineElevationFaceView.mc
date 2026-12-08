@@ -310,19 +310,27 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var pctStr = pct.toString();
         var textW = dc.getTextWidthInPixels(pctStr, font);
         var boltW = (w * 0.032f).toNumber();
-        var gap = 4;
+        var boltHalfH = (h * 0.022f).toNumber();
+        var boltMid = (h * 0.004f).toNumber();
+        if (boltMid < 1) {
+            boltMid = 1;
+        }
+        var gap = (w * 0.014f).toNumber();
+        if (gap < 3) {
+            gap = 3;
+        }
         var totalW = boltW + gap + textW;
         var bx = cx - totalW / 2;
         var by = (h * 0.125f).toNumber();
 
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon([
-            [bx + boltW / 2 + 1, by - 6],
-            [bx, by + 1],
-            [bx + boltW / 2, by + 1],
-            [bx + boltW / 2 - 2, by + 6],
-            [bx + boltW, by - 1],
-            [bx + boltW / 2, by - 1],
+            [bx + boltW / 2 + 1, by - boltHalfH],
+            [bx, by + boltMid],
+            [bx + boltW / 2, by + boltMid],
+            [bx + boltW / 2 - 2, by + boltHalfH],
+            [bx + boltW, by - boltMid],
+            [bx + boltW / 2, by - boltMid],
         ]);
         dc.drawText(
             bx + boltW + gap,
@@ -493,35 +501,46 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
         var sunTextW = dc.getTextWidthInPixels(nextSunText, monoFont);
         var iconW = (w * 0.068f).toNumber();
-        var gap = 6;
-        var sunY = (h * 0.788f).toNumber();
+        var gap = (w * 0.022f).toNumber();
+        var sunY = (h * 0.785f).toNumber();
+        var iconPen = w >= 380 ? 2 : 1;
 
         // Crisp sun-over-horizon glyph with clear directional arrow (up = sunrise, down = sunset)
         // rendered directly over the continuous halftone dot matrix.
         var iconCx = cx - (iconW + gap + sunTextW) / 2 + iconW / 2;
-        var horizonY = sunY + 5;
+        var horizonY = sunY + (h * 0.018f).toNumber();
         var sunR = (iconW * 0.28f).toNumber();
         if (sunR < 4) {
             sunR = 4;
         }
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(1);
+        dc.setPenWidth(iconPen);
         dc.drawLine(iconCx - iconW / 2, horizonY, iconCx + iconW / 2, horizonY);
         dc.drawArc(iconCx, horizonY, sunR, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
 
-        var arrowBaseY = horizonY - sunR - 2;
-        var arrowTopY = arrowBaseY - 5;
+        var arrowGap = (h * 0.008f).toNumber();
+        if (arrowGap < 2) {
+            arrowGap = 2;
+        }
+        var arrowLen = (h * 0.019f).toNumber();
+        var arrowWing = (w * 0.011f).toNumber();
+        if (arrowWing < 3) {
+            arrowWing = 3;
+        }
+        var arrowBaseY = horizonY - sunR - arrowGap;
+        var arrowTopY = arrowBaseY - arrowLen;
         if (nextSun.eventType == WatchFaceFormat.SUN_EVENT_SUNSET) {
             // Downward arrow above sun dome for sunset
             dc.drawLine(iconCx, arrowTopY, iconCx, arrowBaseY);
-            dc.drawLine(iconCx - 3, arrowBaseY - 3, iconCx, arrowBaseY);
-            dc.drawLine(iconCx + 3, arrowBaseY - 3, iconCx, arrowBaseY);
+            dc.drawLine(iconCx - arrowWing, arrowBaseY - arrowWing, iconCx, arrowBaseY);
+            dc.drawLine(iconCx + arrowWing, arrowBaseY - arrowWing, iconCx, arrowBaseY);
         } else {
             // Upward arrow above sun dome for sunrise
             dc.drawLine(iconCx, arrowTopY, iconCx, arrowBaseY);
-            dc.drawLine(iconCx - 3, arrowTopY + 3, iconCx, arrowTopY);
-            dc.drawLine(iconCx + 3, arrowTopY + 3, iconCx, arrowTopY);
+            dc.drawLine(iconCx - arrowWing, arrowTopY + arrowWing, iconCx, arrowTopY);
+            dc.drawLine(iconCx + arrowWing, arrowTopY + arrowWing, iconCx, arrowTopY);
         }
+        dc.setPenWidth(1);
 
         dc.drawText(
             iconCx + iconW / 2 + gap,
@@ -531,16 +550,17 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
 
-        // Smooth alpine/solar horizon curve gliding across the halftone field.
-        var curveLeft = (w * 0.21f).toNumber();
-        var curveRight = (w * 0.79f).toNumber();
+        // Smooth alpine/solar horizon curve kept strictly inside circular bezel across all sizes.
+        var curveLeft = (w * 0.24f).toNumber();
+        var curveRight = (w * 0.76f).toNumber();
         var curveSpan = curveRight - curveLeft;
-        var curveBaseY = (h * 0.918f).toNumber();
-        var curveAmp = (h * 0.082f).toNumber();
+        var curveBaseY = (h * 0.902f).toNumber();
+        var curveAmp = (h * 0.074f).toNumber();
+        var curvePen = w >= 380 ? 3 : 2;
 
         var steps = 28;
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
+        dc.setPenWidth(curvePen);
         var prevX = curveLeft;
         var prevY = curveBaseY;
         for (var s = 1; s <= steps; s += 1) {
@@ -557,8 +577,11 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var prog = WatchFaceFormat.computeSunArcProgress(nowSec, _sunriseSec, _sunsetSec);
         var markX = curveLeft + (prog * curveSpan.toFloat()).toNumber();
         var markY = curveBaseY - (Math.sin(prog * Math.PI) * curveAmp.toFloat()).toNumber();
-        var outerR = w >= 380 ? 7 : 5;
-        var innerR = w >= 380 ? 4 : 3;
+        var outerR = (w * 0.018f).toNumber();
+        if (outerR < 5) {
+            outerR = 5;
+        }
+        var innerR = outerR - (w >= 380 ? 3 : 2);
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(markX, markY, outerR);
         dc.setColor(bg, Graphics.COLOR_TRANSPARENT);
