@@ -46,3 +46,10 @@ Numbered product and architecture decisions, with dates and reasoning so future 
 ## D9 — Pure Weekly Vert Watch Viewer in v1; Use Native Garmin Stair Stepper (2026-12-07)
 - **Decision:** Keep the Connect IQ `watch-app` focused strictly on viewing holistic weekly elevation gain (Glance + tappable 6-week stacked bar chart + By Sport breakdown, requiring only `Communications` permission) and remove the custom in-app Stair Stepper activity recorder (superseding the recorder portion of D4).
 - **Reasoning:** Users already record Stair Stepper workouts through Garmin's native built-in Activities flow, and the Cloudflare Worker patches indoor elevation gain automatically via `floors × 10 ft` / `steps × step_height`. Removing activity recording from the Glance app prevents accidental activity starts while browsing weekly vert, keeps permissions minimal, and lets tapping bars directly inspect historical weeks.
+
+## D10 — Watch Face Complication, 30-Min Background Sync, and Custom Editorial Watch Face (2026-12-07)
+- **Verified platform constraint:** Garmin's built-in stock watch faces (e.g., Enduro 3 native faces) cannot subscribe to third-party Connect IQ `ComplicationPublisher` data fields — only Connect IQ watch faces can query and display custom complications.
+- **Decision:**
+  1. Add `ComplicationPublisher` (`id="0"`, `Weekly Elevation` / `ELEV`, SVG icon) and a 30-minute `VertSyncServiceDelegate` background refresh to `watch/` so both the Glance and Watch Face Complication stay fresh automatically.
+  2. Ship an optional companion `watchface/` (**Alpine Elevation**, editorial monochrome field-ledger layout with custom `AvenirNext-Heavy` + `CourierNew-Bold` BMFonts across 260–454px screens, proportional 5-segment battery arc, `ELEV. GAIN` complication subscriber, Mon–Sun `WEEKLY DIST`, live `HEART RATE`, and 1-bit halftone Sunrise/Sunset horizon with touch-and-hold flip).
+- **Reasoning:** Gives athletes live holistic weekly elevation directly on their watch face without waiting on Garmin firmware changes, while keeping the watch app and watch face cleanly decoupled via the public Connect IQ Complication contract.

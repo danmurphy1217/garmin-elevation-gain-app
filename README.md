@@ -1,41 +1,67 @@
 # Garmin Elevation Gain App
 
-Capture indoor stair-climbing vertical that Garmin misses and roll it into a single Mon–Sun weekly elevation view — visible on your Garmin watch and in sync with Garmin Connect.
+Capture indoor stair-climbing vertical that Garmin misses and roll it into a single Mon–Sun weekly elevation view — visible on your Garmin watch (Glance, Watch Face, and Complication) and synced in-place inside Garmin Connect.
 
-Built for mountain training, where indoor stair-stepper vertical counts toward weekly load.
+Built for mountain training, where indoor Stair Stepper vertical counts toward weekly load.
 
 ## Why This Exists
 
 Garmin calculates activity elevation from the watch's barometric altimeter. On a stationary stair stepper, altitude never changes, so Garmin logs **0 ascent** and leaves indoor climbing out of weekly elevation totals.
 
-## Architecture (v1)
+## Components
 
-Two decoupled components — one multi-device watch app and one `$0/mo` Cloudflare Worker:
+Three clean, decoupled components — `$0/mo` to self-host and multi-device across modern Garmin watches (`minApiLevel="4.2.0"`):
 
-1. **Connect IQ Watch App (Monkey C, multi-device):**
-   - **Stair Stepper Recorder:** Saves natively as `Stair Stepper` (`SPORT_FITNESS_EQUIPMENT` / `SUB_SPORT_STAIR_CLIMBING`). On **Stop → Save**, pops up a fast **Floors Climbed** picker on the watch and writes `floors_climbed` + `indoor_ascent_m` (`floors × 10 ft`, stored in meters) to the FIT session via `FitContributor`.
-   - **Weekly Vert Glance:** Shows Mon–Sun **Total**, **Indoor**, and **Outdoor** elevation gain (formatted automatically in `ft` or `m` from device settings).
-   - **Full View:** Page 1 = week-over-week comparison (last 6–8 weeks, stacked outdoor + indoor); Page 2 = current-week breakdown by sport + last-synced timestamp.
-2. **Cloud Sync Bridge (Cloudflare Worker + KV, `$0/mo`):**
-   - Scheduled cron pulls recent Garmin Connect activities, resolves indoor ascent (`FitContributor` → `floors × 10 ft` → `steps × step_height`), patches `Stair Stepper` ascent in Garmin Connect (Phase 1), and caches the Mon–Sun weekly summary in KV.
-   - `GET /v1/weekly-vert` serves the summary to the Watch Glance over Bluetooth via the Garmin Connect phone app (`Communications.makeWebRequest`).
+1. **Cloud Sync Bridge ([`worker/`](worker/)) — Cloudflare Worker + KV (`$0/mo`):**
+   - Runs automatically every 20 minutes on a Cloudflare Cron Trigger.
+   - Pulls recent Garmin Connect activities via Garmin DI OAuth2 (storing rotating refresh tokens encrypted with AES-256-GCM in Cloudflare KV).
+   - Resolves indoor `Stair Stepper` (`stair_climbing`) elevation gain (`FitContributor` → `floors × 10 ft` → existing native ascent → `steps × step_height`) and patches `elevationGain` in-place on Garmin Connect so **Reports → Progress Summary → Total Ascent** includes indoor climbing.
+   - Serves `GET /v1/weekly-vert` (Bearer-authenticated Mon–Sun + rolling 7-day JSON, canonical meters).
+2. **Weekly Elevation Watch App ([`watch/`](watch/)) — Connect IQ `watch-app`:**
+   - **Weekly Elevation Glance:** Mon–Sun Total, **Outdoor** (green), and **Indoor** (orange) elevation gain, dynamically sized across watch resolutions (`ft` or `m` per watch settings).
+   - **Page 1 (Weekly History):** Tappable 6-week stacked bar chart (tap any bar to inspect that week's exact total, Outdoor, and Indoor breakdown) with peak scale label.
+   - **Page 2 (By Sport):** Current week's per-sport elevation breakdown + last sync date.
+   - **Watch Face Complication + 30-Min Background Sync:** Publishes current weekly total (`Weekly Elevation` / `ELEV`) as a public Connect IQ Complication and refreshes automatically every 30 minutes in the background.
+   - Record Stair Stepper workouts normally through Garmin's native **Activities → Stair Stepper** flow.
+3. **Alpine Elevation Watch Face ([`watchface/`](watchface/)) — Connect IQ `watchface` (Optional):**
+   - Editorial monochrome field-ledger watch face with custom Swiss Grotesk (`AvenirNext-Heavy`) + typewriter monospace (`CourierNew-Bold`) bitmap fonts (zero Garmin stock fonts) across `260×260` MIP through `454×454` AMOLED.
+   - Displays a proportional 5-segment battery arc, date, chunky hero time, 3 tabular rows (**`ELEV. GAIN`** subscribed live to our Weekly Elevation complication, **`WEEKLY DIST`** summed Mon–Sun across all on-watch activities, and **`HEART RATE`**), and a 1-bit halftone Sunrise/Sunset horizon (touch-and-hold flips Sunrise `↑` ↔ Sunset `↓`; touch-and-hold `ELEV. GAIN` launches the Weekly Elevation app).
+   - Includes **Stealth Dark**, **E-Ink Paper**, and **Alpine White** themes via Connect IQ settings.
 
-### Two-Phase Path
+## Fork & Self-Host Quickstart (~10 Minutes)
 
-- **Phase 1 (Current):** Self-hostable personal tool (`$0/mo` on Cloudflare Workers + KV) designed so friends and other athletes can fork and deploy their own instance with their own Garmin session.
-- **Phase 2 (Optional):** Swap the Worker's ingestion layer to Garmin's official OAuth Activity API and publish on the Connect IQ Store — same watch app binary and JSON contract, with the Watch Glance as source of truth.
+1. **Deploy the `$0/mo` Cloudflare Worker:** Follow [`worker/README.md`](worker/README.md) (create a Cloudflare KV namespace, set `USER_TIMEZONE`, upload `API_TOKEN` + `TOKEN_ENCRYPTION_KEY`, deploy, and seed encrypted Garmin tokens with `uv run scripts/bootstrap_kv_tokens.py --fresh-login`).
+2. **Install the Weekly Elevation Watch App:** Follow [`watch/README.md`](watch/README.md) to either:
+   - Package `watch/bin/WeeklyVert.iq` (`monkeyc -e`) and upload to your Garmin Developer Dashboard as a private Beta (wireless updates + Connect IQ Mobile settings for `api_url` and `api_token`), **or**
+   - Bake your credentials into gitignored `watch/local.jungle` + `watch/resources-local/settings/properties.xml` and sideload `watch/bin/WeeklyVert-<device>-local.prg` to `GARMIN/Apps/` over USB.
+3. **(Optional) Install the Alpine Elevation Watch Face:** Follow [`watchface/README.md`](watchface/README.md) to build `watchface/bin/AlpineElevation.iq` (for live theme switching) or sideload `watchface/bin/AlpineElevation-<device>.prg`.
 
-## Status
+## Repository Layout
 
-- **Current stage:** Repo initialized; v1 spec locked ([SPEC.md](SPEC.md)).
-- **Next milestone:** **Step 0 — Feasibility Spike** (verify `Stair Stepper` patching on Garmin Connect and Garmin Connect API access from a Cloudflare Worker).
+```text
+worker/      Cloudflare Worker + KV sync bridge (strict TypeScript, Zod, Vitest, AST guards)
+watch/       Weekly Elevation Connect IQ watch app + Glance + Complication (Monkey C -l 3)
+watchface/   Alpine Elevation editorial monochrome Connect IQ watch face (Monkey C -l 3)
+scripts/     Local CLI helpers (encrypted KV token bootstrap, real API cassette recorder)
+docs/        Decision log and engineering guides (architecture, code style, testing, delivery)
+```
+
+## Verification
+
+- **Worker:** `npm --prefix worker run check` (`tsc` app + tests, `eslint`, Vitest suite + AST import-boundary & raw-string rules).
+- **Watch App:** `monkeyc -l 3 -w` + `monkeydo -t` unit tests + multi-device `.iq` export (`19` device variants).
+- **Watch Face:** `monkeyc -l 3 -w` + `monkeydo -t` unit tests + multi-device `.iq` export (`19` device variants).
 
 ## Docs
 
-- [SPEC.md](SPEC.md) — Locked v1 specification, JSON API contract, and execution plan.
-- [docs/decisions.md](docs/decisions.md) — Numbered product and architecture decisions.
-- [AGENTS.md](AGENTS.md) — Repo conventions and pointers to engineering guides.
-- [docs/engineering/architecture.md](docs/engineering/architecture.md) — Ownership, boundaries, and canonical vs. derived state.
-- [docs/engineering/code-style.md](docs/engineering/code-style.md) — Strict typing, automated AST/lint layer guardrails, and code style.
-- [docs/engineering/testing.md](docs/engineering/testing.md) — Behavior-contract testing, deterministic clocks, and fixture hygiene.
+- [SPEC.md](SPEC.md) — Product specification, JSON API contract, and verified platform constraints.
+- [docs/decisions.md](docs/decisions.md) — Numbered product and architecture decisions (D1–D10).
+- [AGENTS.md](AGENTS.md) — Contributor & AI agent guidelines.
+- [docs/engineering/architecture.md](docs/engineering/architecture.md) — Component ownership, boundaries, and canonical vs. derived state.
+- [docs/engineering/code-style.md](docs/engineering/code-style.md) — Strict typing, AST/lint guardrails, and code style.
+- [docs/engineering/testing.md](docs/engineering/testing.md) — Behavior-contract testing, deterministic clocks, and scrubbed real cassettes.
 - [docs/engineering/delivery.md](docs/engineering/delivery.md) — Branch/PR workflow, verification bar, and writing standards.
+
+## License
+
+[MIT](LICENSE)
