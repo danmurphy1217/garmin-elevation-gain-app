@@ -286,12 +286,9 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var r = (w * 0.452f).toNumber();
         var pct = LiveStatsProvider.getBatteryPercent();
         var segments = 5;
-        var filled = (pct + 10) / 20;
-        if (filled > segments) {
-            filled = segments;
-        }
 
-        // 5 segmented arcs spanning 132 deg (top-left) clockwise to 48 deg (top-right).
+        // 5 segmented arcs spanning 132 deg (top-left) clockwise to 48 deg (top-right),
+        // with proportional sub-segment fill so 50% renders cleanly as 2.5/5 bars.
         var penW = (w * 0.015f).toNumber();
         if (penW < 3) {
             penW = 3;
@@ -302,15 +299,22 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         for (var i = 0; i < segments; i += 1) {
             var aStart = startAngles[i];
             var aEnd = aStart - span;
-            if (i < filled) {
-                dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-                dc.setPenWidth(penW);
-                dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aEnd);
-            } else {
-                // Clean hairline arc for empty battery segment (no jagged double-lines).
+            var fillFrac = WatchFaceFormat.batterySegmentFill(pct, i, segments);
+
+            // Always draw the crisp background hairline track for empty/partial portion.
+            if (fillFrac < 1.0f) {
                 dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(1);
                 dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aEnd);
+            }
+
+            if (fillFrac > 0.0f) {
+                var fillDeg = Math.round(fillFrac * span.toFloat()).toNumber();
+                if (fillDeg > 0) {
+                    dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+                    dc.setPenWidth(penW);
+                    dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aStart - fillDeg);
+                }
             }
         }
         dc.setPenWidth(1);

@@ -220,6 +220,23 @@ module WatchFaceFormat {
         return ratio;
     }
 
+    // Returns 0.0..1.0 fill fraction for a single battery arc segment (e.g., 50% -> seg 2 = 0.5).
+    function batterySegmentFill(pct as Number, segIndex as Number, totalSegments as Number) as Float {
+        if (totalSegments <= 0) {
+            return 0.0f;
+        }
+        var segSize = 100.0f / totalSegments.toFloat();
+        var segStart = segIndex.toFloat() * segSize;
+        var ratio = (pct.toFloat() - segStart) / segSize;
+        if (ratio <= 0.0f) {
+            return 0.0f;
+        }
+        if (ratio >= 1.0f) {
+            return 1.0f;
+        }
+        return ratio;
+    }
+
     // Garmin Gregorian day_of_week: 1=Sun, 2=Mon, 3=Tue, ..., 7=Sat.
     function secondsSinceMondayStart(
         dayOfWeekSun1 as Number,

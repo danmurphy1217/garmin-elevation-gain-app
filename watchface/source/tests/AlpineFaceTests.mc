@@ -90,4 +90,19 @@ module AlpineFaceTests {
         Test.assertEqual(WatchFaceFormat.secondsSinceMondayStart(1, 0, 0, 0), 518400);
         return true;
     }
+
+    (:test)
+    function testBatterySegmentFill(logger as Test.Logger) as Boolean {
+        // At 50%: segments 0 & 1 are 1.0, segment 2 is 0.5, segments 3 & 4 are 0.0
+        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 0, 5), 1.0f);
+        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 1, 5), 1.0f);
+        var mid = WatchFaceFormat.batterySegmentFill(50, 2, 5);
+        Test.assert(mid > 0.49f && mid < 0.51f);
+        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 3, 5), 0.0f);
+        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 4, 5), 0.0f);
+        // At 80%: segments 0..3 full, segment 4 empty
+        Test.assertEqual(WatchFaceFormat.batterySegmentFill(80, 3, 5), 1.0f);
+        Test.assertEqual(WatchFaceFormat.batterySegmentFill(80, 4, 5), 0.0f);
+        return true;
+    }
 }
