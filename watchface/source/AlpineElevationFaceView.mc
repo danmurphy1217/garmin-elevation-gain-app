@@ -287,13 +287,13 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var pct = LiveStatsProvider.getBatteryPercent();
         var segments = 5;
 
-        // 5 segmented arcs spanning 132 deg (top-left) clockwise to 48 deg (top-right),
-        // with proportional sub-segment fill so 50% renders cleanly as 2.5/5 bars.
+        // 5 mirror-symmetric segments spanning 133 deg (+43) clockwise to 47 deg (-43),
+        // with middle segment (97..83) centered dead on 90 deg (12 o'clock) so 50% splits at 90.0 deg.
         var penW = (w * 0.015f).toNumber();
         if (penW < 3) {
             penW = 3;
         }
-        var startAngles = [132, 114, 96, 78, 60];
+        var startAngles = [133, 115, 97, 79, 61];
         var span = 14;
 
         for (var i = 0; i < segments; i += 1) {
