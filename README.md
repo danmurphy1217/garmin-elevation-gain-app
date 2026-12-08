@@ -8,6 +8,8 @@ Built for mountain training, where indoor Stair Stepper vertical counts toward w
 
 Garmin calculates activity elevation from the watch's barometric altimeter. On a stationary stair stepper, altitude never changes, so Garmin logs **0 ascent** and leaves indoor climbing out of weekly elevation totals.
 
+**Why self-host a `$0/mo` Worker?** Garmin's watch SDK (`UserProfile.getUserActivityHistory()`) does not expose past `totalAscent` on-device, and Connect IQ apps cannot edit Garmin Connect activities directly. Running your own free Cloudflare Worker keeps your Garmin credentials 100% private to your own account while automatically patching `Stair Stepper` ascent in Garmin Connect and feeding your watch Glance + Watch Face.
+
 ## Components
 
 Three clean, decoupled components — `$0/mo` to self-host and multi-device across modern Garmin watches (`minApiLevel="4.2.0"`):
