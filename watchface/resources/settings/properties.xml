@@ -1,3 +1,4 @@
 <properties>
     <property id="theme_mode" type="number">0</property>
+    <property id="show_heart_rate" type="boolean">false</property>
 </properties>
