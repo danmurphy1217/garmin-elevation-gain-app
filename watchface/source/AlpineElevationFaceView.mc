@@ -489,26 +489,16 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var radius = (w < h ? w : h) / 2 - 4;
         var r2 = radius * radius;
 
-        // Smooth alpine/solar horizon curve kept cleanly inside the circular bezel.
-        var curveLeft = (w * 0.21f).toNumber();
-        var curveRight = (w * 0.79f).toNumber();
-        var curveSpan = curveRight - curveLeft;
-        var curveBaseY = (h * 0.895f).toNumber();
-        var curveAmp = (h * 0.075f).toNumber();
-        var curveTopY = curveBaseY - curveAmp;
-        var curvePen = w >= 380 ? 3 : 2;
-
-        // Crisp high-visibility editorial halftone dot matrix strictly BELOW the solar horizon curve
-        // (keeps Sunrise/Sunset time and icon 100% clean in solid sky above the curve).
+        var bandTop = (h * 0.742f).toNumber();
         var dotStep = w >= 380 ? 7 : 5;
         var dotSize = w >= 380 ? 3 : 2;
-        var dotClearance = curvePen + 2;
 
+        // Crisp high-visibility editorial dot-matrix halftone field across the lower horizon band.
         if (dc has :setAntiAlias) {
             dc.setAntiAlias(false);
         }
         dc.setColor(getHalftoneColor(), Graphics.COLOR_TRANSPARENT);
-        var y = curveTopY;
+        var y = bandTop;
         while (y < h - 4) {
             var dy = y - cy;
             var dy2 = dy * dy;
@@ -521,14 +511,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
                 while (x <= xEnd) {
                     var dx = x - cx;
                     if (dx * dx + dy2 <= r2) {
-                        var horizonYAtX = curveBaseY;
-                        if (x >= curveLeft && x <= curveRight && curveSpan > 0) {
-                            var tx = (x - curveLeft).toFloat() / curveSpan.toFloat();
-                            horizonYAtX = curveBaseY - (Math.sin(tx * Math.PI) * curveAmp.toFloat()).toNumber();
-                        }
-                        if (y >= horizonYAtX + dotClearance) {
-                            dc.fillRectangle(x, y, dotSize, dotSize);
-                        }
+                        dc.fillRectangle(x, y, dotSize, dotSize);
                     }
                     x += dotStep;
                 }
@@ -536,7 +519,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             y += dotStep;
         }
 
-        // Next Sunrise / Sunset readout sitting cleanly in the solid sky above the solar curve.
+        // Next Sunrise / Sunset readout (or user-flipped Sunrise <-> Sunset via touch-and-hold).
         var clock = System.getClockTime();
         var nowSec = clock.hour * 3600 + clock.min * 60 + clock.sec;
         var is24Hour = System.getDeviceSettings().is24Hour;
@@ -550,7 +533,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var sunTextW = dc.getTextWidthInPixels(nextSunText, monoFont);
         var iconW = (w * 0.068f).toNumber();
         var gap = (w * 0.022f).toNumber();
-        var sunY = (h * 0.752f).toNumber();
+        var sunY = (h * 0.772f).toNumber();
         var iconPen = w >= 380 ? 2 : 1;
 
         // Crisp sun-over-horizon glyph aligned flush with the exact cap-top and baseline of sun time.
@@ -565,6 +548,15 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         if (sunR < 4) {
             sunR = 4;
         }
+
+        // Clean backing cutout behind icon + time so text and colon stay razor-sharp over the halftone band.
+        var pillPadX = (w * 0.024f).toNumber();
+        var pillPadY = textHalfH + (h * 0.014f).toNumber();
+        var pillLeft = iconCx - iconW / 2 - pillPadX;
+        var pillWidth = iconW + gap + sunTextW + pillPadX * 2;
+        dc.setColor(bg, bg);
+        dc.fillRoundedRectangle(pillLeft, sunY - pillPadY, pillWidth, pillPadY * 2, 4);
+
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(iconPen);
         dc.drawLine(iconCx - iconW / 2, horizonY, iconCx + iconW / 2, horizonY);
@@ -600,6 +592,14 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             nextSunText,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
+
+        // Smooth alpine/solar horizon curve kept strictly inside circular bezel across all sizes.
+        var curveLeft = (w * 0.24f).toNumber();
+        var curveRight = (w * 0.76f).toNumber();
+        var curveSpan = curveRight - curveLeft;
+        var curveBaseY = (h * 0.904f).toNumber();
+        var curveAmp = (h * 0.064f).toNumber();
+        var curvePen = w >= 380 ? 3 : 2;
 
         var steps = 28;
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
