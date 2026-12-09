@@ -76,9 +76,9 @@ module AlpineFaceTests {
         var midday = WatchFaceFormat.computeSunArcProgress(12 * 3600, 6 * 3600, 18 * 3600);
         Test.assert(midday > 0.49f && midday < 0.51f);
         var beforeDawn = WatchFaceFormat.computeSunArcProgress(4 * 3600, 6 * 3600, 18 * 3600);
-        Test.assert(beforeDawn < 0.1f);
+        Test.assertEqual(beforeDawn, 0.0f);
         var afterDusk = WatchFaceFormat.computeSunArcProgress(21 * 3600, 6 * 3600, 18 * 3600);
-        Test.assert(afterDusk > 0.9f);
+        Test.assertEqual(afterDusk, 1.0f);
         return true;
     }
 

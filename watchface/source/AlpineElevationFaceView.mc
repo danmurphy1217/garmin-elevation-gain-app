@@ -593,12 +593,12 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
 
-        // Smooth alpine/solar horizon curve kept strictly inside circular bezel across all sizes.
-        var curveLeft = (w * 0.24f).toNumber();
-        var curveRight = (w * 0.76f).toNumber();
+        // Smooth alpine/solar horizon curve kept safely inside circular bezel so parked 0.0/1.0 sun ring never clips.
+        var curveLeft = (w * 0.26f).toNumber();
+        var curveRight = (w * 0.74f).toNumber();
         var curveSpan = curveRight - curveLeft;
-        var curveBaseY = (h * 0.904f).toNumber();
-        var curveAmp = (h * 0.064f).toNumber();
+        var curveBaseY = (h * 0.898f).toNumber();
+        var curveAmp = (h * 0.060f).toNumber();
         var curvePen = w >= 380 ? 3 : 2;
 
         var steps = 28;

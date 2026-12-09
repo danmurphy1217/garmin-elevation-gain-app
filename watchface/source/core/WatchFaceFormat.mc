@@ -205,9 +205,9 @@ module WatchFaceFormat {
                 return (nowSec - sunriseSec).toFloat() / (sunsetSec - sunriseSec).toFloat();
             }
             if (nowSec < sunriseSec) {
-                return 0.08f;
+                return 0.0f;
             }
-            return 0.92f;
+            return 1.0f;
         }
         // Fallback smoothly across the 24h day when sunrise/sunset is unavailable.
         var ratio = nowSec.toFloat() / SECONDS_PER_DAY.toFloat();
