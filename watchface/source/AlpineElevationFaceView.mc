@@ -402,7 +402,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             WatchFaceFormat.formatMinute(clock.min);
 
         var timeY = (h * 0.352f).toNumber();
-        var timeX = leftX - 2;
+        var timeX = leftX;
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             timeX,
@@ -412,12 +412,14 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
 
-        // Tuck AM/PM tightly beside the time in 12-hour mode (omit entirely in 24-hour mode).
+        // Tuck AM/PM tightly beside the time, flush with the time's bottom baseline (omit in 24-hour mode).
         var meridiem = WatchFaceFormat.formatMeridiem(clock.hour, is24Hour);
         if (meridiem.length() > 0) {
             var timeW = dc.getTextWidthInPixels(timeStr, timeFont);
-            var stampGap = (w * 0.025f).toNumber();
-            var stampY = (h * 0.392f).toNumber();
+            var timeH = dc.getFontHeight(timeFont);
+            var smallH = dc.getFontHeight(smallFont);
+            var stampGap = (w * 0.024f).toNumber();
+            var stampY = timeY + (timeH - smallH) / 2;
             dc.setColor(getSubtleInkColor(), Graphics.COLOR_TRANSPARENT);
             dc.drawText(
                 timeX + timeW + stampGap,
@@ -534,14 +536,15 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var sunY = (h * 0.772f).toNumber();
         var iconPen = w >= 380 ? 2 : 1;
 
-        // Crisp sun-over-horizon glyph with clear directional arrow (up = sunrise, down = sunset)
-        // rendered directly over the continuous halftone dot matrix.
+        // Crisp sun-over-horizon glyph aligned flush with the exact cap-top and baseline of sun time.
         if (dc has :setAntiAlias) {
             dc.setAntiAlias(true);
         }
+        var textH = dc.getFontHeight(monoFont);
+        var textHalfH = textH / 2;
         var iconCx = cx - (iconW + gap + sunTextW) / 2 + iconW / 2;
-        var horizonY = sunY + (h * 0.018f).toNumber();
-        var sunR = (iconW * 0.28f).toNumber();
+        var horizonY = sunY + textHalfH - 1;
+        var sunR = (iconW * 0.27f).toNumber();
         if (sunR < 4) {
             sunR = 4;
         }
@@ -550,17 +553,16 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         dc.drawLine(iconCx - iconW / 2, horizonY, iconCx + iconW / 2, horizonY);
         dc.drawArc(iconCx, horizonY, sunR, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
 
-        var arrowGap = (h * 0.008f).toNumber();
-        if (arrowGap < 2) {
-            arrowGap = 2;
+        var arrowGap = 2;
+        var arrowBaseY = horizonY - sunR - arrowGap;
+        var arrowTopY = sunY - textHalfH + 1;
+        if (arrowTopY > arrowBaseY - 4) {
+            arrowTopY = arrowBaseY - 4;
         }
-        var arrowLen = (h * 0.019f).toNumber();
         var arrowWing = (w * 0.011f).toNumber();
         if (arrowWing < 3) {
             arrowWing = 3;
         }
-        var arrowBaseY = horizonY - sunR - arrowGap;
-        var arrowTopY = arrowBaseY - arrowLen;
         if (nextSun.eventType == WatchFaceFormat.SUN_EVENT_SUNSET) {
             // Downward arrow above sun dome for sunset
             dc.drawLine(iconCx, arrowTopY, iconCx, arrowBaseY);
