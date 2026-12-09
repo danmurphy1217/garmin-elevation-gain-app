@@ -545,14 +545,6 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         if (sunR < 4) {
             sunR = 4;
         }
-        // Knock out a clean subtle backing box behind icon + time so text stays crisp over bold dots.
-        var pillPadX = (w * 0.024f).toNumber();
-        var pillPadY = (h * 0.032f).toNumber();
-        var pillLeft = iconCx - iconW / 2 - pillPadX;
-        var pillWidth = iconW + gap + sunTextW + pillPadX * 2;
-        dc.setColor(bg, bg);
-        dc.fillRoundedRectangle(pillLeft, sunY - pillPadY, pillWidth, pillPadY * 2, 4);
-
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(iconPen);
         dc.drawLine(iconCx - iconW / 2, horizonY, iconCx + iconW / 2, horizonY);
