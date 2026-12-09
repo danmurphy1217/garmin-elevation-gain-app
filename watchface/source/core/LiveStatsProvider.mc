@@ -28,13 +28,16 @@ module LiveStatsProvider {
         }
         if (Toybox has :ActivityMonitor && ActivityMonitor has :getHeartRateHistory) {
             try {
-                var iter = ActivityMonitor.getHeartRateHistory(1, true);
+                var iter = ActivityMonitor.getHeartRateHistory(5, true);
                 var sample = iter.next();
-                if (sample != null && sample.heartRate != null && sample.heartRate != ActivityMonitor.INVALID_HR_SAMPLE) {
-                    var histHr = sample.heartRate as Number;
-                    if (histHr > 0 && histHr < 255) {
-                        return histHr;
+                while (sample != null) {
+                    if (sample.heartRate != null && sample.heartRate != ActivityMonitor.INVALID_HR_SAMPLE) {
+                        var histHr = sample.heartRate as Number;
+                        if (histHr > 0 && histHr < 255) {
+                            return histHr;
+                        }
                     }
+                    sample = iter.next();
                 }
             } catch (ex) {
                 return null;

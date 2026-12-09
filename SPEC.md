@@ -37,7 +37,7 @@ One lightweight Connect IQ `watch-app` (relative layout across modern Garmin dev
 
 ### 1b. Optional Companion Watch Face (`watchface/`, Monkey C)
 
-Because Garmin's built-in stock watch faces cannot display third-party Connect IQ Complications (Decision D10), `watchface/` provides **Alpine Elevation** — an editorial monochrome Connect IQ `watchface` with custom bitmap fonts (`AvenirNext-Heavy` + `CourierNew-Bold`), proportional 5-segment battery arc, live `ELEV. GAIN` (subscribing to our Complication), Mon–Sun `WEEKLY DIST` across all on-watch activities, live `HEART RATE`, a 1-bit halftone Sunrise/Sunset horizon (touch-and-hold flips Sunrise ↔ Sunset), and 3 built-in themes (`Stealth Dark`, `E-Ink Paper`, `Alpine White`).
+Because Garmin's built-in stock watch faces cannot display third-party Connect IQ Complications (Decision D10), `watchface/` provides **Alpine Elevation** — an editorial monochrome Connect IQ `watchface` with custom bitmap fonts (`AvenirNext-Heavy` + `DINAlternate-Bold`), smooth continuous battery arc, live `ELEV. GAIN` (subscribing to our Complication), Mon–Sun `WEEKLY DIST` across all on-watch activities, live `HEART RATE`, a 1-bit halftone Sunrise/Sunset horizon (touch-and-hold flips Sunrise ↔ Sunset), and 3 built-in themes (`Stealth Dark`, `E-Ink Paper`, `Alpine White`).
 
 ### 2. Cloud Sync Bridge (Cloudflare Worker + KV, $0/mo)
 

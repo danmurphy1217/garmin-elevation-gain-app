@@ -2,8 +2,8 @@
 
 Editorial Field Ledger multi-device Garmin Connect IQ `watchface` (`minApiLevel="4.2.0"`, strict `-l 3` type checking) built with bespoke bitmap typography (zero Garmin stock fonts):
 
-- **Top Rim:** 5-segment curved battery arc + custom lightning bolt & `%`.
-- **Editorial Header & Time:** Custom `CourierNew-Bold` date (`MON. 07 DEC`) over chunky `AvenirNext-Heavy` time, balanced by a subtle `AM`/`PM`/`24H` stamp.
+- **Top Rim:** Smooth continuous curved battery arc + custom lightning bolt & `%`.
+- **Editorial Header & Time:** Custom `DINAlternate-Bold` date (`MON. 07 DEC`) over chunky `AvenirNext-Heavy` time (with subtle `AM`/`PM` in 12-hour mode, clean in 24-hour mode).
 - **3 Tabular Monospace Ledger Rows:**
   - `ELEV. GAIN`: live Mon–Sun elevation gain subscribed to our **Weekly Elevation** Complication (press-and-hold on this row launches directly into the Weekly Elevation app).
   - `WEEKLY DIST`: Mon–Sun total distance across all activities from on-watch `UserProfile.getUserActivityHistory()` (auto-formatted in `MI` or `KM`).

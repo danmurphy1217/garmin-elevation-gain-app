@@ -11,11 +11,11 @@ module WatchFaceFormat {
 
     const SUFFIX_FT = " ft";
     const SUFFIX_M = " m";
-    const UNIT_FT = "FT";
-    const UNIT_M = "M";
-    const UNIT_MI = "MI";
-    const UNIT_KM = "KM";
-    const UNIT_BPM = "BPM";
+    const UNIT_FT = " FT";
+    const UNIT_M = " M";
+    const UNIT_MI = " MI";
+    const UNIT_KM = " KM";
+    const UNIT_BPM = " BPM";
 
     enum ThemeMode {
         THEME_DARK = 0,
@@ -70,7 +70,7 @@ module WatchFaceFormat {
 
     function formatMeridiem(hour24 as Number, is24Hour as Boolean) as String {
         if (is24Hour) {
-            return "24H";
+            return "";
         }
         return hour24 < 12 ? "AM" : "PM";
     }
@@ -220,21 +220,22 @@ module WatchFaceFormat {
         return ratio;
     }
 
-    // Returns 0.0..1.0 fill fraction for a single battery arc segment (e.g., 50% -> seg 2 = 0.5).
-    function batterySegmentFill(pct as Number, segIndex as Number, totalSegments as Number) as Float {
-        if (totalSegments <= 0) {
-            return 0.0f;
+    // Returns 0..totalSpanDeg filled arc degrees for a smooth continuous battery arc.
+    function computeBatteryFillDegrees(pct as Number, totalSpanDeg as Number) as Number {
+        if (totalSpanDeg <= 0 || pct <= 0) {
+            return 0;
         }
-        var segSize = 100.0f / totalSegments.toFloat();
-        var segStart = segIndex.toFloat() * segSize;
-        var ratio = (pct.toFloat() - segStart) / segSize;
-        if (ratio <= 0.0f) {
-            return 0.0f;
+        if (pct >= 100) {
+            return totalSpanDeg;
         }
-        if (ratio >= 1.0f) {
-            return 1.0f;
+        var deg = Math.round((pct.toFloat() / 100.0f) * totalSpanDeg.toFloat()).toNumber();
+        if (deg < 1) {
+            return 1;
         }
-        return ratio;
+        if (deg > totalSpanDeg) {
+            return totalSpanDeg;
+        }
+        return deg;
     }
 
     // Garmin Gregorian day_of_week: 1=Sun, 2=Mon, 3=Tue, ..., 7=Sat.
