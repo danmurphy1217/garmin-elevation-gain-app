@@ -15,7 +15,7 @@ Garmin calculates activity elevation from the watch's barometric altimeter. On a
 Three clean, decoupled components — `$0/mo` to self-host and multi-device across modern Garmin watches (`minApiLevel="4.2.0"`):
 
 1. **Cloud Sync Bridge ([`worker/`](worker/)) — Cloudflare Worker + KV (`$0/mo`):**
-   - Runs automatically every 20 minutes on a Cloudflare Cron Trigger.
+   - Runs automatically every 5 minutes on a Cloudflare Cron Trigger.
    - Pulls recent Garmin Connect activities via Garmin DI OAuth2 (storing rotating refresh tokens encrypted with AES-256-GCM in Cloudflare KV).
    - Resolves indoor `Stair Stepper` (`stair_climbing`) elevation gain (`FitContributor` → `floors × 10 ft` → existing native ascent → `steps × step_height`) and patches `elevationGain` in-place on Garmin Connect so **Reports → Progress Summary → Total Ascent** includes indoor climbing.
    - Serves `GET /v1/weekly-vert` (Bearer-authenticated Mon–Sun + rolling 7-day JSON, canonical meters).

@@ -6,7 +6,7 @@
     "USER_TIMEZONE": "America/New_York"
   },
   "triggers": {
-    "crons": ["*/20 * * * *"]
+    "crons": ["*/5 * * * *"]
   },
   "kv_namespaces": [
     {

@@ -70,7 +70,9 @@ def test_parse_deployed_worker_url_from_output_file() -> None:
 
 def test_local_wrangler_config_round_trip(tmp_path: Path) -> None:
     cfg = tmp_path / "wrangler.local.jsonc"
-    cfg.write_text(setup_worker.build_local_wrangler_config("deadbeef12345678", "America/Denver"), encoding="utf-8")
+    rendered = setup_worker.build_local_wrangler_config("deadbeef12345678", "America/Denver")
+    assert '"*/5 * * * *"' in rendered
+    cfg.write_text(rendered, encoding="utf-8")
     assert setup_worker.read_existing_local_kv_id(cfg) == "deadbeef12345678"
     assert setup_worker.read_existing_local_timezone(cfg) == "America/Denver"
 
