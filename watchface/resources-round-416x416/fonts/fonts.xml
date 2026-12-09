@@ -1,5 +1,5 @@
 <fonts>
-    <font id="AlpineTimeFont" filename="alpine_time.fnt"/>
-    <font id="AlpineMonoFont" filename="alpine_mono.fnt"/>
-    <font id="AlpineSmallFont" filename="alpine_small.fnt"/>
+    <font id="AlpineTimeFont" filename="alpine_time.fnt" antialias="true"/>
+    <font id="AlpineMonoFont" filename="alpine_mono.fnt" antialias="true"/>
+    <font id="AlpineSmallFont" filename="alpine_small.fnt" antialias="true"/>
 </fonts>

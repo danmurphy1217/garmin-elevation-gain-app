@@ -37,7 +37,9 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     private var _sunDisplayMode as WatchFaceFormat.SunDisplayMode = WatchFaceFormat.SUN_MODE_AUTO;
     private var _lastDisplayedSunType as WatchFaceFormat.SunEventType = WatchFaceFormat.SUN_EVENT_NONE;
 
-    private var _lastDistanceMinute as Number = -1;
+    private const DISTANCE_REFRESH_SEC = 900;
+
+    private var _lastDistanceFetchEpoch as Number = 0;
     private var _screenHeight as Number = 280;
 
     public function initialize() {
@@ -220,11 +222,11 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     }
 
     private function refreshWeeklyDistance(force as Boolean) as Void {
-        var clock = System.getClockTime();
-        if (!force && clock.min == _lastDistanceMinute) {
+        var nowEpoch = Time.now().value();
+        if (!force && _lastDistanceFetchEpoch > 0 && (nowEpoch - _lastDistanceFetchEpoch) < DISTANCE_REFRESH_SEC) {
             return;
         }
-        _lastDistanceMinute = clock.min;
+        _lastDistanceFetchEpoch = nowEpoch;
         _weeklyDistanceMeters = WeeklyDistanceProvider.computeCurrentWeekDistanceMeters();
     }
 
@@ -274,10 +276,16 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             subscribeToComplications();
         }
 
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(true);
+        }
         drawTopBatteryArc(dc, w, h, fg);
         drawDateAndHeroTime(dc, w, h, fg);
         drawLedgerRows(dc, w, h, fg);
         drawHalftoneHorizon(dc, w, h, bg, fg);
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(false);
+        }
     }
 
     private function drawTopBatteryArc(dc as Dc, w as Number, h as Number, fg as Number) as Void {
@@ -462,6 +470,9 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var dotSize = w >= 380 ? 2 : 1;
 
         // Crisp 1-bit editorial dot-matrix halftone field in the lower horizon band.
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(false);
+        }
         dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
         var y = bandTop;
         while (y < h - 4) {
@@ -503,6 +514,9 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
 
         // Crisp sun-over-horizon glyph with clear directional arrow (up = sunrise, down = sunset)
         // rendered directly over the continuous halftone dot matrix.
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(true);
+        }
         var iconCx = cx - (iconW + gap + sunTextW) / 2 + iconW / 2;
         var horizonY = sunY + (h * 0.018f).toNumber();
         var sunR = (iconW * 0.28f).toNumber();
