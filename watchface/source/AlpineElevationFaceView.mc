@@ -285,37 +285,26 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var cy = h / 2;
         var r = (w * 0.452f).toNumber();
         var pct = LiveStatsProvider.getBatteryPercent();
-        var segments = 5;
 
-        // 5 mirror-symmetric segments spanning 133 deg (+43) clockwise to 47 deg (-43),
-        // with middle segment (97..83) centered dead on 90 deg (12 o'clock) so 50% splits at 90.0 deg.
+        // Single smooth mirror-symmetric battery arc (132 deg clockwise to 48 deg, centered on 90 deg).
+        // Using the exact same pen width for both background track and foreground fill eliminates
+        // short-segment MIP arc-cap artifacts at every battery percentage.
         var penW = (w * 0.015f).toNumber();
-        if (penW < 3) {
-            penW = 3;
+        if (penW < 4) {
+            penW = 4;
         }
-        var startAngles = [133, 115, 97, 79, 61];
-        var span = 14;
+        var startDeg = 132;
+        var endDeg = 48;
+        var totalSpan = startDeg - endDeg;
+        var fillDeg = WatchFaceFormat.computeBatteryFillDegrees(pct, totalSpan);
 
-        for (var i = 0; i < segments; i += 1) {
-            var aStart = startAngles[i];
-            var aEnd = aStart - span;
-            var fillFrac = WatchFaceFormat.batterySegmentFill(pct, i, segments);
+        dc.setPenWidth(penW);
+        dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, startDeg, endDeg);
 
-            // Always draw the crisp background hairline track for empty/partial portion.
-            if (fillFrac < 1.0f) {
-                dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
-                dc.setPenWidth(1);
-                dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aEnd);
-            }
-
-            if (fillFrac > 0.0f) {
-                var fillDeg = Math.round(fillFrac * span.toFloat()).toNumber();
-                if (fillDeg > 0) {
-                    dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-                    dc.setPenWidth(penW);
-                    dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, aStart, aStart - fillDeg);
-                }
-            }
+        if (fillDeg > 0) {
+            dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, startDeg, startDeg - fillDeg);
         }
         dc.setPenWidth(1);
 
@@ -356,7 +345,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     }
 
     private function drawDateAndHeroTime(dc as Dc, w as Number, h as Number, fg as Number) as Void {
-        var leftX = (w * 0.145f).toNumber();
+        var leftX = (w * 0.135f).toNumber();
 
         var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
         var smallFont = _smallFont != null ? (_smallFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
@@ -398,24 +387,26 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
         );
 
-        // Tuck AM/PM (or 24H) tightly beside the time on its baseline.
-        var timeW = dc.getTextWidthInPixels(timeStr, timeFont);
-        var stampGap = (w * 0.025f).toNumber();
-        var stampY = (h * 0.392f).toNumber();
+        // Tuck AM/PM tightly beside the time in 12-hour mode (omit entirely in 24-hour mode).
         var meridiem = WatchFaceFormat.formatMeridiem(clock.hour, is24Hour);
-        dc.setColor(getSubtleInkColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(
-            timeX + timeW + stampGap,
-            stampY,
-            smallFont,
-            meridiem,
-            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
-        );
+        if (meridiem.length() > 0) {
+            var timeW = dc.getTextWidthInPixels(timeStr, timeFont);
+            var stampGap = (w * 0.025f).toNumber();
+            var stampY = (h * 0.392f).toNumber();
+            dc.setColor(getSubtleInkColor(), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(
+                timeX + timeW + stampGap,
+                stampY,
+                smallFont,
+                meridiem,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+        }
     }
 
     private function drawLedgerRows(dc as Dc, w as Number, h as Number, fg as Number) as Void {
-        var leftX = (w * 0.145f).toNumber();
-        var rightX = (w * 0.855f).toNumber();
+        var leftX = (w * 0.135f).toNumber();
+        var rightX = (w * 0.865f).toNumber();
         var monoFont = _monoFont != null ? (_monoFont as WatchUi.FontResource) : Graphics.FONT_XTINY;
 
         var statuteElev = WatchFaceFormat.useStatuteElevation();
@@ -432,8 +423,8 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             ? (hr.toString() + WatchFaceFormat.UNIT_BPM)
             : WatchFaceFormat.PLACEHOLDER_VALUE;
 
-        var rowStart = (h * 0.505f).toNumber();
-        var rowStep = (h * 0.082f).toNumber();
+        var rowStart = (h * 0.495f).toNumber();
+        var rowStep = (h * 0.086f).toNumber();
 
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         drawLedgerRow(dc, monoFont, leftX, rightX, rowStart, ROW_LABEL_ELEV, elevValue);
@@ -507,7 +498,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var sunTextW = dc.getTextWidthInPixels(nextSunText, monoFont);
         var iconW = (w * 0.068f).toNumber();
         var gap = (w * 0.022f).toNumber();
-        var sunY = (h * 0.785f).toNumber();
+        var sunY = (h * 0.772f).toNumber();
         var iconPen = w >= 380 ? 2 : 1;
 
         // Crisp sun-over-horizon glyph with clear directional arrow (up = sunrise, down = sunset)
@@ -559,8 +550,8 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var curveLeft = (w * 0.24f).toNumber();
         var curveRight = (w * 0.76f).toNumber();
         var curveSpan = curveRight - curveLeft;
-        var curveBaseY = (h * 0.902f).toNumber();
-        var curveAmp = (h * 0.074f).toNumber();
+        var curveBaseY = (h * 0.904f).toNumber();
+        var curveAmp = (h * 0.064f).toNumber();
         var curvePen = w >= 380 ? 3 : 2;
 
         var steps = 28;

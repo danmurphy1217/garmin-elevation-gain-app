@@ -26,8 +26,8 @@ Three clean, decoupled components — `$0/mo` to self-host and multi-device acro
    - **Watch Face Complication + 30-Min Background Sync:** Publishes current weekly total (`Weekly Elevation` / `ELEV`) as a public Connect IQ Complication and refreshes automatically every 30 minutes in the background.
    - Record Stair Stepper workouts normally through Garmin's native **Activities → Stair Stepper** flow.
 3. **Alpine Elevation Watch Face ([`watchface/`](watchface/)) — Connect IQ `watchface` (Optional):**
-   - Editorial monochrome field-ledger watch face with custom Swiss Grotesk (`AvenirNext-Heavy`) + typewriter monospace (`CourierNew-Bold`) bitmap fonts (zero Garmin stock fonts) across `260×260` MIP through `454×454` AMOLED.
-   - Displays a proportional 5-segment battery arc, date, chunky hero time, 3 tabular rows (**`ELEV. GAIN`** subscribed live to our Weekly Elevation complication, **`WEEKLY DIST`** summed Mon–Sun across all on-watch activities, and **`HEART RATE`**), and a 1-bit halftone Sunrise/Sunset horizon (touch-and-hold flips Sunrise `↑` ↔ Sunset `↓`; touch-and-hold `ELEV. GAIN` launches the Weekly Elevation app).
+   - Editorial monochrome field-ledger watch face with custom Swiss Grotesk (`AvenirNext-Heavy`) + technical geometric (`DINAlternate-Bold`) bitmap fonts (zero Garmin stock fonts) across `260×260` MIP through `454×454` AMOLED.
+   - Displays a smooth continuous battery arc, date, chunky hero time, 3 tabular rows (**`ELEV. GAIN`** subscribed live to our Weekly Elevation complication, **`WEEKLY DIST`** summed Mon–Sun across all on-watch activities, and **`HEART RATE`**), and a 1-bit halftone Sunrise/Sunset horizon (touch-and-hold flips Sunrise `↑` ↔ Sunset `↓`; touch-and-hold `ELEV. GAIN` launches the Weekly Elevation app).
    - Includes **Stealth Dark**, **E-Ink Paper**, and **Alpine White** themes via Connect IQ settings.
 
 ## Fork & Self-Host Quickstart (~3 Minutes)

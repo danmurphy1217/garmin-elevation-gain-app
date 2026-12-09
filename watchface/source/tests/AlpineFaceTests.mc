@@ -12,21 +12,21 @@ module AlpineFaceTests {
         Test.assertEqual(WatchFaceFormat.formatMinute(52), "52");
         Test.assertEqual(WatchFaceFormat.formatMeridiem(9, false), "AM");
         Test.assertEqual(WatchFaceFormat.formatMeridiem(18, false), "PM");
-        Test.assertEqual(WatchFaceFormat.formatMeridiem(18, true), "24H");
+        Test.assertEqual(WatchFaceFormat.formatMeridiem(18, true), "");
         return true;
     }
 
     (:test)
     function testDistanceAndElevationLedgerFormatting(logger as Test.Logger) as Boolean {
-        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(0.0f, true), "0.0MI");
-        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(-50.0f, true), "0.0MI");
-        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(16093.44f, true), "10.0MI");
-        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(10000.0f, false), "10.0KM");
-        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(165000.0f, true), "103MI");
+        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(0.0f, true), "0.0 MI");
+        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(-50.0f, true), "0.0 MI");
+        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(16093.44f, true), "10.0 MI");
+        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(10000.0f, false), "10.0 KM");
+        Test.assertEqual(WatchFaceFormat.formatDistanceWithUnit(165000.0f, true), "103 MI");
 
-        Test.assertEqual(WatchFaceFormat.formatElevationLedgerValue("400 ft", true), "400FT");
-        Test.assertEqual(WatchFaceFormat.formatElevationLedgerValue("11.5k ft", true), "11.5KFT");
-        Test.assertEqual(WatchFaceFormat.formatElevationLedgerValue("122 m", false), "122M");
+        Test.assertEqual(WatchFaceFormat.formatElevationLedgerValue("400 ft", true), "400 FT");
+        Test.assertEqual(WatchFaceFormat.formatElevationLedgerValue("11.5k ft", true), "11.5K FT");
+        Test.assertEqual(WatchFaceFormat.formatElevationLedgerValue("122 m", false), "122 M");
         Test.assertEqual(WatchFaceFormat.formatElevationLedgerValue("--", true), "--");
         Test.assertEqual(WatchFaceFormat.formatElevationFromNumeric(121.92f, true), "400");
         Test.assertEqual(WatchFaceFormat.formatElevationFromNumeric(3500.0f, true), "11.5K");
@@ -92,17 +92,12 @@ module AlpineFaceTests {
     }
 
     (:test)
-    function testBatterySegmentFill(logger as Test.Logger) as Boolean {
-        // At 50%: segments 0 & 1 are 1.0, segment 2 is 0.5, segments 3 & 4 are 0.0
-        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 0, 5), 1.0f);
-        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 1, 5), 1.0f);
-        var mid = WatchFaceFormat.batterySegmentFill(50, 2, 5);
-        Test.assert(mid > 0.49f && mid < 0.51f);
-        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 3, 5), 0.0f);
-        Test.assertEqual(WatchFaceFormat.batterySegmentFill(50, 4, 5), 0.0f);
-        // At 80%: segments 0..3 full, segment 4 empty
-        Test.assertEqual(WatchFaceFormat.batterySegmentFill(80, 3, 5), 1.0f);
-        Test.assertEqual(WatchFaceFormat.batterySegmentFill(80, 4, 5), 0.0f);
+    function testBatteryFillDegrees(logger as Test.Logger) as Boolean {
+        Test.assertEqual(WatchFaceFormat.computeBatteryFillDegrees(0, 84), 0);
+        Test.assertEqual(WatchFaceFormat.computeBatteryFillDegrees(50, 84), 42);
+        Test.assertEqual(WatchFaceFormat.computeBatteryFillDegrees(84, 84), 71);
+        Test.assertEqual(WatchFaceFormat.computeBatteryFillDegrees(100, 84), 84);
+        Test.assertEqual(WatchFaceFormat.computeBatteryFillDegrees(120, 84), 84);
         return true;
     }
 }
