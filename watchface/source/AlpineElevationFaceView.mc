@@ -10,6 +10,7 @@ import Toybox.WatchUi;
 
 class AlpineElevationFaceView extends WatchUi.WatchFace {
     private const PROP_THEME_MODE = "theme_mode";
+    private const PROP_SHOW_HEART_RATE = "show_heart_rate";
 
     private const COMP_LONG_LABEL = "Weekly Elevation";
     private const COMP_SHORT_LABEL = "ELEV";
@@ -25,6 +26,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     private var _smallFont as WatchUi.FontResource?;
 
     private var _themeMode as Number = WatchFaceFormat.THEME_DARK;
+    private var _showHeartRate as Boolean = false;
     private var _elevComplicationId as Complications.Id? = null;
     private var _elevDisplayRaw as String = WatchFaceFormat.PLACEHOLDER_VALUE;
     private var _weeklyDistanceMeters as Float = 0.0f;
@@ -79,6 +81,14 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         } catch (ex) {
             _themeMode = WatchFaceFormat.THEME_DARK;
         }
+        try {
+            var rawHr = Properties.getValue(PROP_SHOW_HEART_RATE);
+            if (rawHr instanceof Boolean) {
+                _showHeartRate = rawHr;
+            }
+        } catch (ex) {
+            _showHeartRate = false;
+        }
     }
 
     public function onComplicationChanged(id as Complications.Id) as Void {
@@ -110,7 +120,7 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     }
 
     public function isElevationPressTarget(y as Number) as Boolean {
-        return y >= (_screenHeight * 0.45f).toNumber() && y <= (_screenHeight * 0.56f).toNumber();
+        return y >= (_screenHeight * 0.45f).toNumber() && y <= (_screenHeight * 0.58f).toNumber();
     }
 
     public function isSunPressTarget(y as Number) as Boolean {
@@ -255,6 +265,13 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
     }
 
     private function getSubtleInkColor() as Number {
+        if (_themeMode == WatchFaceFormat.THEME_DARK) {
+            return Graphics.COLOR_LT_GRAY;
+        }
+        return Graphics.COLOR_DK_GRAY;
+    }
+
+    private function getHalftoneColor() as Number {
         if (_themeMode == WatchFaceFormat.THEME_DARK) {
             return Graphics.COLOR_LT_GRAY;
         }
@@ -426,18 +443,23 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
             : _fallbackRunDistanceMeters;
         var distValue = WatchFaceFormat.formatDistanceWithUnit(distMeters, statuteDist);
 
-        var hr = LiveStatsProvider.getCurrentHeartRate();
-        var hrValue = hr != null
-            ? (hr.toString() + WatchFaceFormat.UNIT_BPM)
-            : WatchFaceFormat.PLACEHOLDER_VALUE;
-
-        var rowStart = (h * 0.495f).toNumber();
-        var rowStep = (h * 0.086f).toNumber();
-
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
-        drawLedgerRow(dc, monoFont, leftX, rightX, rowStart, ROW_LABEL_ELEV, elevValue);
-        drawLedgerRow(dc, monoFont, leftX, rightX, rowStart + rowStep, ROW_LABEL_DIST, distValue);
-        drawLedgerRow(dc, monoFont, leftX, rightX, rowStart + rowStep * 2, ROW_LABEL_HR, hrValue);
+        if (_showHeartRate) {
+            var hr = LiveStatsProvider.getCurrentHeartRate();
+            var hrValue = hr != null
+                ? (hr.toString() + WatchFaceFormat.UNIT_BPM)
+                : WatchFaceFormat.PLACEHOLDER_VALUE;
+            var rowStart3 = (h * 0.495f).toNumber();
+            var rowStep3 = (h * 0.086f).toNumber();
+            drawLedgerRow(dc, monoFont, leftX, rightX, rowStart3, ROW_LABEL_ELEV, elevValue);
+            drawLedgerRow(dc, monoFont, leftX, rightX, rowStart3 + rowStep3, ROW_LABEL_DIST, distValue);
+            drawLedgerRow(dc, monoFont, leftX, rightX, rowStart3 + rowStep3 * 2, ROW_LABEL_HR, hrValue);
+        } else {
+            var rowStart2 = (h * 0.525f).toNumber();
+            var rowStep2 = (h * 0.105f).toNumber();
+            drawLedgerRow(dc, monoFont, leftX, rightX, rowStart2, ROW_LABEL_ELEV, elevValue);
+            drawLedgerRow(dc, monoFont, leftX, rightX, rowStart2 + rowStep2, ROW_LABEL_DIST, distValue);
+        }
     }
 
     private function drawLedgerRow(
@@ -466,14 +488,14 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         var r2 = radius * radius;
 
         var bandTop = (h * 0.742f).toNumber();
-        var dotStep = w >= 380 ? 6 : 4;
-        var dotSize = w >= 380 ? 2 : 1;
+        var dotStep = w >= 380 ? 7 : 5;
+        var dotSize = w >= 380 ? 3 : 2;
 
-        // Crisp 1-bit editorial dot-matrix halftone field in the lower horizon band.
+        // Crisp high-visibility editorial dot-matrix halftone field in the lower horizon band.
         if (dc has :setAntiAlias) {
             dc.setAntiAlias(false);
         }
-        dc.setColor(getMutedColor(), Graphics.COLOR_TRANSPARENT);
+        dc.setColor(getHalftoneColor(), Graphics.COLOR_TRANSPARENT);
         var y = bandTop;
         while (y < h - 4) {
             var dy = y - cy;
@@ -523,6 +545,14 @@ class AlpineElevationFaceView extends WatchUi.WatchFace {
         if (sunR < 4) {
             sunR = 4;
         }
+        // Knock out a clean subtle backing box behind icon + time so text stays crisp over bold dots.
+        var pillPadX = (w * 0.024f).toNumber();
+        var pillPadY = (h * 0.032f).toNumber();
+        var pillLeft = iconCx - iconW / 2 - pillPadX;
+        var pillWidth = iconW + gap + sunTextW + pillPadX * 2;
+        dc.setColor(bg, bg);
+        dc.fillRoundedRectangle(pillLeft, sunY - pillPadY, pillWidth, pillPadY * 2, 4);
+
         dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(iconPen);
         dc.drawLine(iconCx - iconW / 2, horizonY, iconCx + iconW / 2, horizonY);

@@ -6,4 +6,7 @@
             <listEntry value="2">@Strings.ThemeWhite</listEntry>
         </settingConfig>
     </setting>
+    <setting propertyKey="@Properties.show_heart_rate" title="@Strings.SettingShowHeartRateTitle">
+        <settingConfig type="boolean"/>
+    </setting>
 </settings>
