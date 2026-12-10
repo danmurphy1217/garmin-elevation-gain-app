@@ -1,5 +1,7 @@
 # Garmin Connect IQ Watch App (`watch/`)
 
+> **Install from the Connect IQ Store:** [**Weekly Elevation on Garmin Connect IQ**](https://apps.garmin.com/en-US/apps/c23c846d-7448-458b-a5bb-6aadc444af61) (no SDK or compilation required — just deploy your free Worker via `uv run scripts/setup_worker.py` and paste the URL + token into Connect IQ Mobile Settings).
+
 Multi-device Monkey C watch app (`minApiLevel="4.2.0"`, strict `-l 3` type checking, `Communications`, `Background`, and `ComplicationPublisher` permissions) focused strictly on viewing holistic Mon–Sun weekly elevation gain (outdoor + indoor):
 
 - **Watch Face Complication (`ComplicationPublisher` + 30-min Background Sync):** Publishes your current Mon–Sun total weekly elevation (`ELEV`, formatted in `ft` or `m`) as a public Connect IQ Complication (`id="0"`, with Face It support) and refreshes automatically every 30 minutes in the background via `VertSyncServiceDelegate`.
