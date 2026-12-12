@@ -224,4 +224,34 @@ describe("GarminSyncService", () => {
     expect(result.patched_count).toBe(0);
     expect(result.current_week_total_m).toBe(121.9);
   });
+
+  it("reflects manual Total Ascent edits in Garmin Connect even when stale floorsClimbed remains", async () => {
+    const store = new CloudflareKvVertStore(new InMemoryKvNamespace(), TEST_AES_KEY_BASE64);
+    await store.putGarminTokens(buildGarminTokenState());
+
+    const manuallyCorrected = buildStairStepperActivity({
+      activityId: "stepper-edited",
+      startTimeUtc: "2026-12-07T12:00:00Z",
+      nativeElevationGainM: 161.54,
+      floorsClimbed: 108.1,
+      steps: 1622,
+    });
+
+    const patchSpy = vi.fn(async () => undefined);
+    const provider = createMockProvider({
+      listRecentActivities: vi.fn(async () => [manuallyCorrected]),
+      patchStairStepperActivity: patchSpy,
+    });
+
+    const service = new GarminSyncService(provider, store, FIXED_CLOCK, {
+      timezone: "America/New_York",
+    });
+
+    const result = await service.runSync();
+
+    expect(patchSpy).not.toHaveBeenCalled();
+    expect(result.patched_count).toBe(0);
+    expect(result.current_week_total_m).toBe(161.5);
+    expect((await store.getWeeklyVertSummary())?.current_week.indoor_m).toBe(161.5);
+  });
 });

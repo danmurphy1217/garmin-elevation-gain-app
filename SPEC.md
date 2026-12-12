@@ -43,7 +43,7 @@ Because Garmin's built-in stock watch faces cannot display third-party Connect I
 
 - **Scheduled Cron Trigger (every ~15–30 min):**
   - Fetches recent Garmin Connect activities.
-  - Computes indoor ascent using priority order: `FitContributor` indoor ascent → `floors × 10 ft` → `steps × step_height` fallback.
+  - Computes indoor ascent using priority order: `FitContributor` indoor ascent → existing positive native `elevationGain` → `floors × 10 ft` → `steps × 0.1016 m` fallback (~30 Garmin double-cadence steps per 10-ft floor).
   - Patches `Stair Stepper` elevation gain in Garmin Connect (Phase 1; exact mechanism confirmed in Step 0).
   - Computes Mon–Sun weekly aggregates (current week, 8-week history, rolling 7d, per-sport breakdown) and writes the JSON payload to Cloudflare KV.
 - **`GET /v1/weekly-vert`:** Authenticated HTTPS endpoint polled by the Watch Glance via `Communications.makeWebRequest` (tunneled through the phone's Garmin Connect app).

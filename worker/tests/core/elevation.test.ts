@@ -52,7 +52,23 @@ describe("resolveActivityAscent", () => {
     });
   });
 
-  it("falls back to floors * 10 ft (3.048 m) when FitContributor ascent is absent", () => {
+  it("prefers manually edited native elevation over stale floorsClimbed on Stair Stepper", () => {
+    const manuallyCorrected = buildStairStepperActivity({
+      fitContributorAscentM: null,
+      floorsClimbed: 108.1,
+      nativeElevationGainM: 161.54,
+      steps: 1622,
+    });
+
+    expect(resolveActivityAscent(manuallyCorrected)).toEqual({
+      ascentM: 161.54,
+      isIndoor: true,
+      source: IndoorAscentSource.Native,
+    });
+    expect(computeStairStepperPatch(manuallyCorrected)).toBeNull();
+  });
+
+  it("falls back to floors * 10 ft (3.048 m) when FitContributor and native elevation are absent", () => {
     const stepper = buildStairStepperActivity({
       fitContributorAscentM: null,
       floorsClimbed: 40,
@@ -82,7 +98,7 @@ describe("resolveActivityAscent", () => {
     });
   });
 
-  it("falls back to steps * metersPerStep when CIQ, floors, and native elevation are all zero or null", () => {
+  it("falls back to steps * metersPerStep when CIQ, native elevation, and floors are all zero or null", () => {
     const stepper = buildStairStepperActivity({
       fitContributorAscentM: null,
       floorsClimbed: 0,
@@ -91,7 +107,7 @@ describe("resolveActivityAscent", () => {
     });
 
     expect(resolveActivityAscent(stepper)).toEqual({
-      ascentM: 203.2,
+      ascentM: 101.6,
       isIndoor: true,
       source: IndoorAscentSource.Steps,
     });
@@ -159,7 +175,7 @@ describe("computeStairStepperPatch", () => {
     expect(computeStairStepperPatch(manuallyEdited)).toBeNull();
   });
 
-  it("derives floors from step fallback when native elevation and floors are zero", () => {
+  it("derives floors from step fallback (~30 Garmin steps per 10-ft floor) when native elevation and floors are zero", () => {
     const unedited = buildStairStepperActivity({
       activityId: "act-steps",
       nativeElevationGainM: 0,
@@ -169,8 +185,8 @@ describe("computeStairStepperPatch", () => {
 
     expect(computeStairStepperPatch(unedited)).toEqual({
       activityId: "act-steps",
-      floorsClimbed: 100,
-      elevationGainM: 304.8,
+      floorsClimbed: 50,
+      elevationGainM: 152.4,
       source: IndoorAscentSource.Steps,
     });
   });

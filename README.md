@@ -17,7 +17,7 @@ Three clean, decoupled components — `$0/mo` to self-host and multi-device acro
 1. **Cloud Sync Bridge ([`worker/`](worker/)) — Cloudflare Worker + KV (`$0/mo`):**
    - Runs automatically every 5 minutes on a Cloudflare Cron Trigger.
    - Pulls recent Garmin Connect activities via Garmin DI OAuth2 (storing rotating refresh tokens encrypted with AES-256-GCM in Cloudflare KV).
-   - Resolves indoor `Stair Stepper` (`stair_climbing`) elevation gain (`FitContributor` → `floors × 10 ft` → existing native ascent → `steps × step_height`) and patches `elevationGain` in-place on Garmin Connect so **Reports → Progress Summary → Total Ascent** includes indoor climbing.
+   - Resolves indoor `Stair Stepper` (`stair_climbing`) elevation gain (`FitContributor` → existing positive `elevationGain` → `floors × 10 ft` → `steps × 0.1016 m`) and patches `elevationGain` in-place on Garmin Connect so **Reports → Progress Summary → Total Ascent** includes indoor climbing while always honoring manual Total Ascent edits.
    - Serves `GET /v1/weekly-vert` (Bearer-authenticated Mon–Sun + rolling 7-day JSON, canonical meters).
 2. **Weekly Elevation Watch App ([`watch/`](watch/)) — Connect IQ `watch-app`:**
    - **Weekly Elevation Glance:** Mon–Sun Total, **Outdoor** (green), and **Indoor** (orange) elevation gain, dynamically sized across watch resolutions (`ft` or `m` per watch settings).

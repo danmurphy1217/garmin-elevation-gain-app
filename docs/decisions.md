@@ -53,3 +53,12 @@ Numbered product and architecture decisions, with dates and reasoning so future 
   1. Add `ComplicationPublisher` (`id="0"`, `Weekly Elevation` / `ELEV`, SVG icon) and a 30-minute `VertSyncServiceDelegate` background refresh to `watch/` so both the Glance and Watch Face Complication stay fresh automatically.
   2. Ship an optional companion `watchface/` (**Alpine Elevation**, editorial monochrome field-ledger layout with custom `AvenirNext-Heavy` + `DINAlternate-Bold` BMFonts across 260–454px screens, smooth continuous battery arc, `ELEV. GAIN` complication subscriber, Mon–Sun `WEEKLY DIST`, live `HEART RATE`, and 1-bit halftone Sunrise/Sunset horizon with touch-and-hold flip).
 - **Reasoning:** Gives athletes live holistic weekly elevation directly on their watch face without waiting on Garmin firmware changes, while keeping the watch app and watch face cleanly decoupled via the public Connect IQ Complication contract.
+
+## D11 — Calibrate Stair Stepper Step Fallback and Prioritize Native `elevationGain` Over `floorsClimbed` (2026-12-11)
+- **Empirical findings on Enduro 3 native Stair Stepper:**
+  1. Garmin's `steps` counter on native `stair_climbing` records ~30–33 double-cadence steps per 10-ft floor (`1,318 steps / 40 floors = 32.95` and `~1,622 steps / 53 floors = 30.60`), roughly 2× the ~15–16 physical steps/floor on a commercial StairMaster. Using `0.2032 m/step` (8 inches) therefore overestimated indoor ascent by ~2× (`1,081 ft` for a `53-floor / 530 ft` workout).
+  2. When the Worker patches both `elevationGain` and `floorsClimbed` on Garmin Connect, manually editing **Total Ascent** (`elevationGain`) in Garmin Connect leaves the previously patched `floorsClimbed` untouched. Checking `floorsClimbed` before `nativeElevationGainM` caused the Worker to ignore manual Total Ascent corrections.
+- **Decision:**
+  1. Set `DEFAULT_METERS_PER_STEP = 0.1016` (`3.048 m / 30` Garmin steps per 10-ft floor).
+  2. Resolve indoor climbing ascent in priority order: `FitContributor` → existing positive native `elevationGain` → `floors × 10 ft` → `steps × 0.1016 m` (superseding the precedence order in D8).
+- **Reasoning:** Brings automatic Stair Stepper estimates within ~2–9% of real console floors and guarantees manual Total Ascent edits in Garmin Connect immediately propagate to `/v1/weekly-vert` and the watch Glance without ever being overwritten.

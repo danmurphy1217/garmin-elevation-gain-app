@@ -94,19 +94,21 @@ export function resolveActivityAscent(
     };
   }
 
-  if (activity.floorsClimbed !== null && activity.floorsClimbed > 0) {
-    return {
-      ascentM: roundTo(activity.floorsClimbed * METERS_PER_FLOOR, 2),
-      isIndoor: true,
-      source: IndoorAscentSource.Floors,
-    };
-  }
-
+  // Respect positive native elevationGain before floorsClimbed so manual Total Ascent edits
+  // in Garmin Connect immediately take effect even when an older floorsClimbed value remains.
   if (activity.nativeElevationGainM !== null && activity.nativeElevationGainM > 0) {
     return {
       ascentM: roundTo(activity.nativeElevationGainM, 2),
       isIndoor: true,
       source: IndoorAscentSource.Native,
+    };
+  }
+
+  if (activity.floorsClimbed !== null && activity.floorsClimbed > 0) {
+    return {
+      ascentM: roundTo(activity.floorsClimbed * METERS_PER_FLOOR, 2),
+      isIndoor: true,
+      source: IndoorAscentSource.Floors,
     };
   }
 
