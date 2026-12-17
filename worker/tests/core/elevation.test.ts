@@ -37,6 +37,49 @@ describe("resolveActivityAscent", () => {
     });
   });
 
+  it("excludes lift-assisted downhill sports (resort ski/snowboard, downhill biking) while keeping backcountry skiing", () => {
+    const excludedSports = [
+      GarminSportKey.ResortSkiing,
+      GarminSportKey.ResortSnowboarding,
+      GarminSportKey.ResortSkiingSnowboardingWs,
+      GarminSportKey.ResortSkiingV2,
+      GarminSportKey.ResortSnowboardingV2,
+      GarminSportKey.DownhillBiking,
+    ];
+
+    for (const sport of excludedSports) {
+      const liftAssisted = buildActivity({
+        sport,
+        nativeElevationGainM: 3048,
+      });
+      expect(resolveActivityAscent(liftAssisted)).toEqual({
+        ascentM: 0,
+        isIndoor: false,
+        source: IndoorAscentSource.None,
+      });
+    }
+
+    const backcountrySki = buildActivity({
+      sport: GarminSportKey.BackcountrySkiing,
+      nativeElevationGainM: 1200,
+    });
+    expect(resolveActivityAscent(backcountrySki)).toEqual({
+      ascentM: 1200,
+      isIndoor: false,
+      source: IndoorAscentSource.Native,
+    });
+
+    const backcountrySnowboard = buildActivity({
+      sport: GarminSportKey.BackcountrySnowboarding,
+      nativeElevationGainM: 950,
+    });
+    expect(resolveActivityAscent(backcountrySnowboard)).toEqual({
+      ascentM: 950,
+      isIndoor: false,
+      source: IndoorAscentSource.Native,
+    });
+  });
+
   it("prioritizes FitContributor ascent over floors, native, and steps on Stair Stepper", () => {
     const stepper = buildStairStepperActivity({
       fitContributorAscentM: 365.76,

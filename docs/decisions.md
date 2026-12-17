@@ -62,3 +62,8 @@ Numbered product and architecture decisions, with dates and reasoning so future 
   1. Set `DEFAULT_METERS_PER_STEP = 0.1016` (`3.048 m / 30` Garmin steps per 10-ft floor).
   2. Resolve indoor climbing ascent in priority order: `FitContributor` → existing positive native `elevationGain` → `floors × 10 ft` → `steps × 0.1016 m` (superseding the precedence order in D8).
 - **Reasoning:** Brings automatic Stair Stepper estimates within ~2–9% of real console floors and guarantees manual Total Ascent edits in Garmin Connect immediately propagate to `/v1/weekly-vert` and the watch Glance without ever being overwritten.
+
+## D12 — Exclude Lift-Assisted Downhill Sports From Weekly Elevation Totals (2026-12-17)
+- **Empirical finding:** Garmin logs chairlift ascent as `elevationGain` on `resort_skiing` (e.g., `3,048 m` / `10,000 ft` for a single resort ski day), inflating weekly climbed vertical with non-human-powered elevation.
+- **Decision:** Exclude lift-assisted / gravity-only sports (`resort_skiing`, `resort_snowboarding`, `resort_skiing_snowboarding_ws`, `resort_skiing_v2`, `resort_snowboarding_v2`, `downhill_biking`) in `resolveActivityAscent()` so they contribute `0 m` to weekly totals, rolling 7-day totals, and `by_sport`, while keeping human-powered uphill snow sports (`backcountry_skiing`, `backcountry_snowboarding`, `backcountry_skiing_snowboarding_ws`, `cross_country_skiing_ws`) fully included.
+- **Reasoning:** Weekly Elevation measures earned human-powered vertical load for mountain training—chairlift rides and shuttles should never count toward weekly vert.
