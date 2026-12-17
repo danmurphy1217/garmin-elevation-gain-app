@@ -300,4 +300,42 @@ describe("aggregateWeeklyVert", () => {
       "2026-11-16",
     ]);
   });
+
+  it("excludes resort skiing lift ascent from weekly totals and by_sport while keeping backcountry skiing", () => {
+    const summary = aggregateWeeklyVert({
+      nowUtcIso: "2026-12-17T14:00:00Z",
+      timezone: NY_TZ,
+      weekCount: 2,
+      activities: [
+        buildActivity({
+          activityId: "resort-1",
+          sport: "resort_skiing",
+          startTimeUtc: "2026-12-16T16:00:00Z",
+          nativeElevationGainM: 3048,
+        }),
+        buildActivity({
+          activityId: "bc-1",
+          sport: "backcountry_skiing",
+          startTimeUtc: "2026-12-15T15:00:00Z",
+          nativeElevationGainM: 850,
+        }),
+        buildStairStepperActivity({
+          activityId: "stair-1",
+          startTimeUtc: "2026-12-14T18:00:00Z",
+          nativeElevationGainM: 161.5,
+          floorsClimbed: 53,
+        }),
+      ],
+    });
+
+    expect(summary.current_week.outdoor_m).toBe(850);
+    expect(summary.current_week.indoor_m).toBe(161.5);
+    expect(summary.current_week.total_m).toBe(1011.5);
+    expect(summary.current_week.activity_count).toBe(2);
+    expect(summary.current_week.by_sport.map((s) => s.sport)).toEqual([
+      "backcountry_skiing",
+      "stair_climbing",
+    ]);
+    expect(summary.rolling_7d.outdoor_m).toBe(850);
+  });
 });
