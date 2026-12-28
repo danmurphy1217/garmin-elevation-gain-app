@@ -4,7 +4,9 @@ export const SCHEMA_VERSION = 1 as const;
 export const WEEK_STARTS_ON = "monday" as const;
 
 export const METERS_PER_FLOOR = 3.048;
-export const DEFAULT_METERS_PER_STEP = 0.2032;
+// Garmin's Stair Stepper `steps` field records ~30 double-cadence steps per 10-ft (3.048 m) floor
+// (verified empirically across real Enduro 3 Stair Stepper workouts: ~30.6–33.0 steps/floor).
+export const DEFAULT_METERS_PER_STEP = 0.1016;
 
 export enum GarminSportKey {
   StairClimbing = "stair_climbing",
@@ -15,12 +17,18 @@ export enum GarminSportKey {
   Hiking = "hiking",
   Mountaineering = "mountaineering",
   BackcountrySkiing = "backcountry_skiing",
+  BackcountrySnowboarding = "backcountry_snowboarding",
   BackcountrySkiingSnowboardingWs = "backcountry_skiing_snowboarding_ws",
   ResortSkiing = "resort_skiing",
+  ResortSnowboarding = "resort_snowboarding",
+  ResortSkiingSnowboardingWs = "resort_skiing_snowboarding_ws",
+  ResortSkiingV2 = "resort_skiing_v2",
+  ResortSnowboardingV2 = "resort_snowboarding_v2",
   CrossCountrySkiingWs = "cross_country_skiing_ws",
   Cycling = "cycling",
   MountainBiking = "mountain_biking",
   GravelCycling = "gravel_cycling",
+  DownhillBiking = "downhill_biking",
   Walking = "walking",
   StrengthTraining = "strength_training",
 }

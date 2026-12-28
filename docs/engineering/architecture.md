@@ -20,7 +20,7 @@ Keep handlers thin and domain logic pure:
 
 - **HTTP routes & Cron entrypoints (`api/`):** Authenticate caller, parse/validate input or trigger context, call `services/`, and map errors to HTTP status codes. No business math or aggregation logic inside route handlers.
 - **Services (`services/`):** Own orchestration and business workflows. Coordinate `core/`, `providers/`, and `storage/`.
-- **Domain / Aggregation (`core/`):** Pure functions for indoor-ascent resolution (`FitContributor` → `floors × 10 ft` → `steps × step_height`), Mon–Sun week bucketing, timezone handling, and building the `v1/weekly-vert` payload. Zero network or KV side effects.
+- **Domain / Aggregation (`core/`):** Pure functions for indoor-ascent resolution (`FitContributor` → existing positive `elevationGain` → `floors × 10 ft` → `steps × 0.1016 m`), Mon–Sun week bucketing, timezone handling, and building the `v1/weekly-vert` payload. Zero network or KV side effects.
 - **Provider client (`providers/`):** Isolates Garmin HTTP requests, token exchange, response parsing, and activity patching. Provider quirks never leak into domain types.
 - **Storage (`storage/`):** Reads and writes cached weekly summaries and sync metadata with explicit schema version and `generated_at` timestamps.
 - **Contracts (`contracts/`):** Shared DTOs, schemas, and enums owned across boundaries.

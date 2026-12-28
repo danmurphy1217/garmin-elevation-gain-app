@@ -12,6 +12,17 @@ const INDOOR_CLIMBING_SPORTS = new Set<string>([
   GarminSportKey.FloorClimbing,
 ]);
 
+// Lift-assisted / gravity-only sports where Garmin logs chairlift or shuttle ascent
+// rather than human-powered climbing. Backcountry / XC snow sports remain included.
+const NON_CLIMBING_SPORTS = new Set<string>([
+  GarminSportKey.ResortSkiing,
+  GarminSportKey.ResortSnowboarding,
+  GarminSportKey.ResortSkiingSnowboardingWs,
+  GarminSportKey.ResortSkiingV2,
+  GarminSportKey.ResortSnowboardingV2,
+  GarminSportKey.DownhillBiking,
+]);
+
 const SPORT_LABELS: Readonly<Record<GarminSportKey, string>> = {
   [GarminSportKey.StairClimbing]: "Stair Stepper",
   [GarminSportKey.FloorClimbing]: "Floor Climb",
@@ -21,12 +32,18 @@ const SPORT_LABELS: Readonly<Record<GarminSportKey, string>> = {
   [GarminSportKey.Hiking]: "Hike",
   [GarminSportKey.Mountaineering]: "Mountaineering",
   [GarminSportKey.BackcountrySkiing]: "Backcountry Ski",
+  [GarminSportKey.BackcountrySnowboarding]: "Backcountry Snowboard",
   [GarminSportKey.BackcountrySkiingSnowboardingWs]: "Backcountry Ski",
   [GarminSportKey.ResortSkiing]: "Resort Ski",
+  [GarminSportKey.ResortSnowboarding]: "Resort Snowboard",
+  [GarminSportKey.ResortSkiingSnowboardingWs]: "Resort Ski",
+  [GarminSportKey.ResortSkiingV2]: "Resort Ski",
+  [GarminSportKey.ResortSnowboardingV2]: "Resort Snowboard",
   [GarminSportKey.CrossCountrySkiingWs]: "XC Ski",
   [GarminSportKey.Cycling]: "Cycling",
   [GarminSportKey.MountainBiking]: "Mountain Bike",
   [GarminSportKey.GravelCycling]: "Gravel Bike",
+  [GarminSportKey.DownhillBiking]: "Downhill Bike",
   [GarminSportKey.Walking]: "Walk",
   [GarminSportKey.StrengthTraining]: "Strength",
 };
@@ -56,6 +73,10 @@ export function isIndoorClimbingSport(sport: string): boolean {
   return INDOOR_CLIMBING_SPORTS.has(sport);
 }
 
+export function isNonClimbingSport(sport: string): boolean {
+  return NON_CLIMBING_SPORTS.has(sport);
+}
+
 export function getSportLabel(sport: string): string {
   if (isKnownSportKey(sport)) {
     return SPORT_LABELS[sport];
@@ -75,6 +96,14 @@ export function resolveActivityAscent(
   if (!Number.isFinite(metersPerStep) || metersPerStep <= 0) {
     throw new Error(`metersPerStep must be a positive finite number, got ${String(metersPerStep)}`);
   }
+  if (isNonClimbingSport(activity.sport)) {
+    return {
+      ascentM: 0,
+      isIndoor: false,
+      source: IndoorAscentSource.None,
+    };
+  }
+
   const isIndoor = isIndoorClimbingSport(activity.sport);
 
   if (!isIndoor) {
@@ -94,19 +123,21 @@ export function resolveActivityAscent(
     };
   }
 
-  if (activity.floorsClimbed !== null && activity.floorsClimbed > 0) {
-    return {
-      ascentM: roundTo(activity.floorsClimbed * METERS_PER_FLOOR, 2),
-      isIndoor: true,
-      source: IndoorAscentSource.Floors,
-    };
-  }
-
+  // Respect positive native elevationGain before floorsClimbed so manual Total Ascent edits
+  // in Garmin Connect immediately take effect even when an older floorsClimbed value remains.
   if (activity.nativeElevationGainM !== null && activity.nativeElevationGainM > 0) {
     return {
       ascentM: roundTo(activity.nativeElevationGainM, 2),
       isIndoor: true,
       source: IndoorAscentSource.Native,
+    };
+  }
+
+  if (activity.floorsClimbed !== null && activity.floorsClimbed > 0) {
+    return {
+      ascentM: roundTo(activity.floorsClimbed * METERS_PER_FLOOR, 2),
+      isIndoor: true,
+      source: IndoorAscentSource.Floors,
     };
   }
 
